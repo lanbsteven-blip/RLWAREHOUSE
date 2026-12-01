@@ -2,172 +2,511 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>仓库商品拍照与实时同步系统</title>
-    <!-- Tailwind CSS -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e293b">
+    <title>RLWarehouse 商品拍照同步系统</title>
+
+    <!-- TailwindCSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"PingFang SC"', '"Microsoft YaHei"', 'Inter', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 2px 12px -2px rgba(15, 23, 42, 0.06), 0 1px 4px -1px rgba(15, 23, 42, 0.04)',
+                        'float': '0 10px 28px -6px rgba(37, 99, 235, 0.45)',
+                    }
+                }
+            }
+        }
+    </script>
+
     <!-- FontAwesome 图标 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
+        /* 隐藏横向滚动条但保留滚动能力 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 弹窗过渡动画 */
+        .modal-backdrop {
+            transition: opacity 0.2s ease;
+        }
+        .modal-panel {
+            transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+        }
+
+        /* 避免 iOS Safari 输入框自动缩放 */
+        @media screen and (max-width: 640px) {
+            input, select, textarea { font-size: 16px !important; }
+        }
+
+        /* 图片淡入 */
+        img { transition: opacity 0.2s ease; }
+
+        /* 安全区底部留白 */
+        .pb-safe {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-700">
 
-    <!-- 顶部导航栏 -->
-    <header class="bg-indigo-600 text-white shadow-md sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
-            <div class="flex items-center space-x-3">
-                <div class="bg-white/10 p-2 rounded-lg">
-                    <i class="fa-solid fa-boxes-stacked text-xl"></i>
+    <!-- ==================== 顶部操作栏 ==================== -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md text-white border-b border-slate-800 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+            <!-- 左侧品牌与在线指示灯 -->
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md flex-shrink-0">
+                    <i class="fa-solid fa-boxes-stacked text-base sm:text-lg text-white"></i>
                 </div>
-                <div>
-                    <h1 class="text-lg font-bold tracking-wide">商品拍照与多端实时同步</h1>
-                    <p class="text-xs text-indigo-200">Firebase实时协同工作台</p>
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-lg font-bold tracking-tight truncate leading-tight">
+                        RLWarehouse 商品拍照同步系统
+                    </h1>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span id="status-dot" class="relative flex h-2 w-2 flex-shrink-0">
+                            <span id="status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                            <span id="status-core" class="relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span>
+                        </span>
+                        <span id="status-text" class="text-[11px] sm:text-xs text-slate-300 truncate">正在连接云端...</span>
+                    </div>
                 </div>
             </div>
-            <div class="flex items-center space-x-2">
-                <span id="connection-status" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500 text-white">
-                    <span class="w-2 h-2 mr-1.5 bg-white rounded-full animate-pulse"></span> 连接中...
-                </span>
-            </div>
+
+            <!-- 右侧主操作按钮 -->
+            <button id="open-create-btn" type="button"
+                class="flex-shrink-0 inline-flex items-center gap-1.5 sm:gap-2 bg-blue-600 hover:bg-blue-500 active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-3 sm:px-5 py-2.5 rounded-xl shadow-lg shadow-blue-600/30 transition cursor-pointer">
+                <i class="fa-solid fa-camera text-sm"></i>
+                <span class="hidden sm:inline">+ 拍照/录入商品</span>
+                <span class="sm:hidden">+ 拍照/录入</span>
+            </button>
         </div>
     </header>
 
-    <!-- 主体容器 -->
-    <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        <!-- 左侧：商品录入表单 -->
-        <section class="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-slate-200 p-6 h-fit sticky top-20">
-            <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center">
-                <i class="fa-solid fa-camera-retro text-indigo-600 mr-2"></i> 扫码 / 拍照录入商品
-            </h2>
-            
-            <form id="product-form" class="space-y-4">
-                <!-- 拍照/图片上传区域 -->
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">商品照片 *</label>
-                    <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-300 border-dashed rounded-xl hover:border-indigo-500 transition-colors cursor-pointer relative bg-slate-50 overflow-hidden group" id="drop-zone">
-                        <div id="preview-container" class="hidden absolute inset-0 w-full h-full bg-white flex items-center justify-center">
-                            <img id="image-preview" src="" alt="预览图" class="w-full h-full object-cover">
-                            <button type="button" id="remove-image" class="absolute top-2 right-2 bg-rose-600 text-white rounded-full p-1.5 shadow-md hover:bg-rose-700 transition">
-                                <i class="fa-solid fa-xmark text-sm w-4 h-4 flex items-center justify-center"></i>
-                            </button>
-                        </div>
-                        <div class="space-y-1 text-center" id="upload-placeholder">
-                            <i class="fa-solid fa-cloud-arrow-up text-3xl text-indigo-500 mb-2"></i>
-                            <div class="flex text-sm text-slate-600 justify-center">
-                                <label for="file-input" class="relative cursor-pointer rounded-md font-medium text-indigo-600 hover:text-indigo-500">
-                                    <span>点击拍照或上传</span>
-                                    <input id="file-input" name="file-input" type="file" accept="image/*" capture="environment" class="sr-only">
-                                </label>
-                            </div>
-                            <p class="text-xs text-slate-400">支持手机相机直接调用或从相册选择</p>
-                        </div>
-                    </div>
-                </div>
+    <!-- ==================== 主内容区 ==================== -->
+    <main class="max-w-7xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-6 flex-1 space-y-4 sm:space-y-5 pb-24 sm:pb-10">
 
-                <!-- 商品名称/SKU -->
-                <div>
-                    <label for="prod-name" class="block text-xs font-medium text-slate-600 mb-1">商品名称 / SKU *</label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                            <i class="fa-solid fa-tag"></i>
-                        </span>
-                        <input type="text" id="prod-name" required placeholder="请输入商品名称或扫描SKU" class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
-                    </div>
+        <!-- 顶部统计卡片 -->
+        <section aria-label="库存统计概览" class="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <!-- 总记录数 -->
+            <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200/80 shadow-soft flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">总记录数</p>
+                    <p id="stat-total-records" class="text-xl sm:text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">0</p>
                 </div>
-
-                <!-- 数量与库位 -->
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label for="prod-qty" class="block text-xs font-medium text-slate-600 mb-1">数量 *</label>
-                        <input type="number" id="prod-qty" required min="1" value="1" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
-                    </div>
-                    <div>
-                        <label for="prod-location" class="block text-xs font-medium text-slate-600 mb-1">库位 *</label>
-                        <input type="text" id="prod-location" required placeholder="如：A-02-1" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
-                    </div>
-                </div>
-
-                <!-- 拍照人 -->
-                <div>
-                    <label for="prod-operator" class="block text-xs font-medium text-slate-600 mb-1">操作员 / 拍照人 *</label>
-                    <input type="text" id="prod-operator" required placeholder="您的姓名或工号" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
-                </div>
-
-                <!-- 备注 -->
-                <div>
-                    <label for="prod-remark" class="block text-xs font-medium text-slate-600 mb-1">备注信息</label>
-                    <textarea id="prod-remark" rows="2" placeholder="可选填质量情况、破损说明等" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition resize-none"></textarea>
-                </div>
-
-                <!-- 提交按钮 -->
-                <button type="submit" id="submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center space-x-2">
-                    <i class="fa-solid fa-cloud-arrow-up"></i>
-                    <span>立即同步上传</span>
-                </button>
-            </form>
-        </section>
-
-        <!-- 右侧：实时列表与管理区 -->
-        <section class="lg:col-span-2 space-y-4">
-            
-            <!-- 顶部控制栏：搜索与统计 -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row justify-between items-center gap-4">
-                <div class="relative w-full sm:w-72">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                    </span>
-                    <input type="text" id="search-input" placeholder="搜索商品名称、SKU、库位..." class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
-                </div>
-                
-                <div class="flex items-center space-x-4 w-full sm:w-auto justify-end">
-                    <div class="text-xs bg-indigo-50 text-indigo-700 px-3 py-2 rounded-xl font-medium border border-indigo-100 flex items-center space-x-1.5">
-                        <i class="fa-solid fa-database"></i>
-                        <span>总记录：<strong id="total-count">0</strong></span>
-                    </div>
-                    <div class="text-xs bg-emerald-50 text-emerald-700 px-3 py-2 rounded-xl font-medium border border-emerald-100 flex items-center space-x-1.5">
-                        <i class="fa-solid fa-boxes-packing"></i>
-                        <span>总数量：<strong id="total-qty">0</strong></span>
-                    </div>
+                <div class="hidden sm:flex w-11 h-11 rounded-xl bg-blue-50 text-blue-600 items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-layer-group text-lg"></i>
                 </div>
             </div>
 
-            <!-- 商品列表网格 -->
-            <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- 动态加载项 -->
-                <div class="col-span-full py-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
-                    <i class="fa-solid fa-spinner animate-spin text-2xl mb-2 text-indigo-600"></i>
-                    <p class="text-sm">正在加载云端实时数据...</p>
+            <!-- 总件数 -->
+            <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200/80 shadow-soft flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">总件数</p>
+                    <p id="stat-total-qty" class="text-xl sm:text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">0</p>
                 </div>
+                <div class="hidden sm:flex w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-cubes text-lg"></i>
+                </div>
+            </div>
+
+            <!-- 今日新增 -->
+            <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200/80 shadow-soft flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">今日新增</p>
+                    <p id="stat-today-added" class="text-xl sm:text-3xl font-extrabold text-indigo-600 mt-1 tabular-nums">0</p>
+                </div>
+                <div class="hidden sm:flex w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-calendar-day text-lg"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- 搜索与状态筛选栏 -->
+        <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-soft space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center gap-3">
+                <!-- 搜索框 -->
+                <div class="relative flex-1">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </span>
+                    <input id="search-input" type="text" autocomplete="off"
+                        placeholder="搜索商品名称、SKU、库位/批次、操作人..."
+                        class="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                    <button id="clear-search-btn" type="button" aria-label="清空搜索"
+                        class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- 筛选结果计数（桌面端显示） -->
+                <div class="hidden md:flex items-center text-xs text-slate-500 whitespace-nowrap px-1">
+                    <span>当前展示 <strong id="filtered-count-desktop" class="text-slate-800">0</strong> 条记录</span>
+                </div>
+            </div>
+
+            <!-- 状态快捷筛选胶囊 -->
+            <div class="flex items-center justify-between gap-2">
+                <div id="status-filter-bar" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1">
+                    <button type="button" data-status="ALL" class="filter-chip active shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer bg-slate-900 text-white shadow-sm">
+                        全部 <span class="chip-count ml-0.5 opacity-80">0</span>
+                    </button>
+                    <button type="button" data-status="待入库" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700">
+                        <span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 mr-1 align-middle"></span>待入库 <span class="chip-count ml-0.5 opacity-75">0</span>
+                    </button>
+                    <button type="button" data-status="已入库" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700">
+                        <span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 align-middle"></span>已入库 <span class="chip-count ml-0.5 opacity-75">0</span>
+                    </button>
+                    <button type="button" data-status="退货质检" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700">
+                        <span class="inline-block w-1.5 h-1.5 rounded-full bg-sky-500 mr-1 align-middle"></span>退货质检 <span class="chip-count ml-0.5 opacity-75">0</span>
+                    </button>
+                    <button type="button" data-status="异常件" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700">
+                        <span class="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 mr-1 align-middle"></span>异常件 <span class="chip-count ml-0.5 opacity-75">0</span>
+                    </button>
+                </div>
+                <span class="md:hidden text-[11px] text-slate-400 shrink-0">
+                    共 <strong id="filtered-count-mobile" class="text-slate-700">0</strong> 条
+                </span>
+            </div>
+        </section>
+
+        <!-- 商品卡片网格 -->
+        <section id="product-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+            <!-- 初始加载态 -->
+            <div class="col-span-full py-16 text-center bg-white rounded-2xl border border-slate-200/80 shadow-soft">
+                <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-spinner fa-spin text-xl"></i>
+                </div>
+                <p class="text-sm font-medium text-slate-700">正在同步实时库存数据...</p>
+                <p class="text-xs text-slate-400 mt-1">首次连接 Firebase 云端数据库</p>
             </div>
         </section>
     </main>
 
-    <!-- 图片查看大图弹窗 -->
-    <div id="image-modal" class="fixed inset-0 z-50 bg-black/80 hidden flex items-center justify-center p-4">
-        <div class="relative max-w-4xl w-full max-h-[90vh] flex items-center justify-center">
-            <button id="close-modal" class="absolute -top-10 right-0 text-white text-2xl hover:text-slate-300 transition">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-            <img id="modal-img" src="" alt="大图预览" class="max-h-[85vh] max-w-full rounded-lg object-contain shadow-2xl">
+    <!-- 移动端右下角浮动快捷拍照按钮 (FAB) -->
+    <button id="mobile-fab-btn" type="button" aria-label="拍照录入商品"
+        class="sm:hidden fixed bottom-5 right-5 z-20 inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-semibold text-sm pl-4 pr-5 py-3.5 rounded-full shadow-float transition">
+        <i class="fa-solid fa-camera text-base"></i>
+        <span>拍照录入</span>
+    </button>
+
+    <!-- ==================== 录入 / 编辑商品弹窗 (Modal) ==================== -->
+    <div id="product-modal" class="fixed inset-0 z-40 hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <!-- 遮罩 -->
+        <div id="product-modal-backdrop" class="modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm opacity-0"></div>
+
+        <!-- 弹窗定位容器：移动端底部抽屉感，桌面端居中 -->
+        <div class="fixed inset-0 z-10 flex items-end sm:items-center justify-center sm:p-4 pointer-events-none">
+            <div id="product-modal-panel"
+                class="modal-panel pointer-events-auto w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200/80 max-h-[92vh] flex flex-col overflow-hidden translate-y-6 opacity-0">
+
+                <!-- 弹窗头部 -->
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0 bg-white">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i id="modal-title-icon" class="fa-solid fa-camera-retro text-sm"></i>
+                        </div>
+                        <div>
+                            <h2 id="modal-title" class="text-base font-bold text-slate-900">拍照 / 录入商品</h2>
+                            <p id="modal-subtitle" class="text-[11px] text-slate-400">照片将自动压缩后实时同步至团队</p>
+                        </div>
+                    </div>
+                    <button id="close-product-modal-btn" type="button" aria-label="关闭弹窗"
+                        class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- 表单滚动内容区 -->
+                <form id="product-form" class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+                    <input type="hidden" id="edit-product-id" value="">
+
+                    <!-- 照片上传与预览区域 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="text-xs font-semibold text-slate-700">商品照片</label>
+                            <span id="compress-info" class="text-[11px] text-emerald-600 font-medium hidden"></span>
+                        </div>
+
+                        <!-- 隐藏的两个 file input：分别支持直接调起后置相机 & 相册自由选图 -->
+                        <input id="camera-input" type="file" accept="image/*" capture="environment" class="hidden">
+                        <input id="gallery-input" type="file" accept="image/*" class="hidden">
+
+                        <!-- 预览容器 -->
+                        <div id="photo-preview-box" class="hidden relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 aspect-[4/3] max-h-56 w-full group">
+                            <img id="photo-preview-img" src="" alt="商品照片预览" class="w-full h-full object-contain bg-slate-950">
+                            <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                                <button id="retake-photo-btn" type="button"
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-900/75 hover:bg-slate-900 text-white text-xs font-medium backdrop-blur-sm transition cursor-pointer">
+                                    <i class="fa-solid fa-rotate mr-1"></i>重选
+                                </button>
+                                <button id="remove-photo-btn" type="button" aria-label="移除照片"
+                                    class="w-7 h-7 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-xs flex items-center justify-center backdrop-blur-sm transition cursor-pointer">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 空状态上传操作区 -->
+                        <div id="photo-dropzone"
+                            class="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 hover:border-blue-400 hover:bg-blue-50/30 transition p-4 text-center">
+                            <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-blue-600 flex items-center justify-center mx-auto mb-2.5 shadow-sm">
+                                <i class="fa-solid fa-image text-lg"></i>
+                            </div>
+                            <p class="text-xs text-slate-600 font-medium mb-3">支持手机直接拍照或从相册选图（自动压缩 ≤ 1200px）</p>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button id="trigger-camera-btn" type="button"
+                                    class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                                    <i class="fa-solid fa-camera"></i>
+                                    <span>直接拍照</span>
+                                </button>
+                                <button id="trigger-gallery-btn" type="button"
+                                    class="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold shadow-sm transition cursor-pointer">
+                                    <i class="fa-regular fa-images"></i>
+                                    <span>相册选图</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 压缩/上传进度条 -->
+                        <div id="upload-progress-wrap" class="hidden mt-2.5 bg-blue-50 border border-blue-100 rounded-xl p-2.5">
+                            <div class="flex items-center justify-between text-xs font-medium text-blue-700 mb-1.5">
+                                <span id="upload-progress-label" class="flex items-center gap-1.5">
+                                    <i class="fa-solid fa-spinner fa-spin"></i> 正在上传照片...
+                                </span>
+                                <span id="upload-progress-pct" class="tabular-nums font-bold">0%</span>
+                            </div>
+                            <div class="w-full h-2 bg-blue-100 rounded-full overflow-hidden">
+                                <div id="upload-progress-bar" class="h-full bg-blue-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 商品名称 / 标题（必填） -->
+                    <div>
+                        <label for="field-name" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            商品名称 / 标题 <span class="text-rose-500">*</span>
+                        </label>
+                        <input id="field-name" type="text" required maxlength="120"
+                            placeholder="例如：iPhone 15 Pro 硅胶保护壳（午夜蓝）"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                    </div>
+
+                    <!-- SKU 与 数量 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="field-sku" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                SKU / 货号 <span class="text-slate-400 font-normal">(选填)</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-barcode text-xs"></i>
+                                </span>
+                                <input id="field-sku" type="text" maxlength="64"
+                                    placeholder="如：SKU-2026-A01"
+                                    class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono text-slate-900 placeholder:text-slate-400 placeholder:font-sans focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="field-qty" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                数量
+                            </label>
+                            <div class="flex items-center">
+                                <button id="qty-minus-btn" type="button" aria-label="减少数量"
+                                    class="w-10 h-[42px] rounded-l-xl border border-r-0 border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition cursor-pointer">
+                                    <i class="fa-solid fa-minus text-xs"></i>
+                                </button>
+                                <input id="field-qty" type="number" min="0" step="1" value="1" required
+                                    class="w-full h-[42px] text-center bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition tabular-nums">
+                                <button id="qty-plus-btn" type="button" aria-label="增加数量"
+                                    class="w-10 h-[42px] rounded-r-xl border border-l-0 border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition cursor-pointer">
+                                    <i class="fa-solid fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 库位/批次 与 状态标签 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="field-location" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                库位 / 批次 <span class="text-slate-400 font-normal">(选填)</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-location-dot text-xs"></i>
+                                </span>
+                                <input id="field-location" type="text" maxlength="64"
+                                    placeholder="如：A区-02架 / 第3批"
+                                    class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="field-status" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                状态标签
+                            </label>
+                            <div class="relative">
+                                <select id="field-status"
+                                    class="w-full appearance-none pl-3.5 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition cursor-pointer">
+                                    <option value="待入库">待入库</option>
+                                    <option value="已入库">已入库</option>
+                                    <option value="退货质检">退货质检</option>
+                                    <option value="异常件">异常件</option>
+                                </select>
+                                <span class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-chevron-down text-xs"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 操作人（自动记忆） -->
+                    <div>
+                        <label for="field-operator" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            操作人 <span class="text-slate-400 font-normal">(自动记忆上次填写)</span>
+                        </label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-user text-xs"></i>
+                            </span>
+                            <input id="field-operator" type="text" maxlength="40"
+                                placeholder="请输入您的姓名或工号"
+                                class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                        </div>
+                    </div>
+
+                    <!-- 备注 -->
+                    <div>
+                        <label for="field-remark" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            备注 <span class="text-slate-400 font-normal">(选填)</span>
+                        </label>
+                        <textarea id="field-remark" rows="2" maxlength="500"
+                            placeholder="可填写包装完好度、质检说明、破损情况等..."
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition resize-none"></textarea>
+                    </div>
+                </form>
+
+                <!-- 弹窗底部固定操作栏 -->
+                <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/90 flex items-center gap-3 flex-shrink-0 pb-safe">
+                    <button id="cancel-product-modal-btn" type="button"
+                        class="flex-1 sm:flex-none sm:px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold transition cursor-pointer">
+                        取消
+                    </button>
+                    <button id="submit-product-btn" type="submit" form="product-form"
+                        class="flex-[2] sm:flex-1 py-2.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition cursor-pointer">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span id="submit-btn-text">保存并实时同步</span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- 自定义轻量提示框 -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2 text-sm">
-        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
-        <span id="toast-msg">操作成功</span>
+    <!-- ==================== 删除二次确认弹窗 ==================== -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+        <div id="delete-modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+        <div class="fixed inset-0 z-10 flex items-center justify-center p-4">
+            <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="delete-modal-title" class="text-base font-bold text-slate-900">确认删除该商品记录？</h3>
+                        <p class="text-xs text-slate-500 mt-1">删除后所有团队成员页面将同步移除此条记录，且无法撤销。</p>
+                    </div>
+                </div>
+
+                <!-- 被删除商品简要信息预览 -->
+                <div id="delete-preview-card" class="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <img id="delete-preview-img" src="" alt="" class="w-12 h-12 rounded-lg object-cover bg-slate-200 flex-shrink-0 hidden">
+                    <div id="delete-preview-placeholder" class="w-12 h-12 rounded-lg bg-slate-200 text-slate-400 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-regular fa-image"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p id="delete-preview-name" class="text-sm font-semibold text-slate-800 truncate"></p>
+                        <p id="delete-preview-meta" class="text-xs text-slate-500 truncate mt-0.5"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2.5 pt-1">
+                    <button id="cancel-delete-btn" type="button"
+                        class="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition cursor-pointer">
+                        取消
+                    </button>
+                    <button id="confirm-delete-btn" type="button"
+                        class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                        <span>确认删除</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <!-- Firebase SDKs -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getDatabase, ref, push, set, onValue, remove, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+    <!-- ==================== 全屏大图预览 (Lightbox) ==================== -->
+    <div id="lightbox-modal" class="fixed inset-0 z-50 hidden bg-slate-950/95 backdrop-blur-sm flex flex-col" role="dialog" aria-modal="true" aria-label="商品大图预览">
+        <!-- 顶部工具栏 -->
+        <div class="flex items-center justify-between px-4 py-3 text-white flex-shrink-0">
+            <div class="min-w-0 pr-4">
+                <p id="lightbox-title" class="text-sm font-semibold truncate"></p>
+                <p id="lightbox-meta" class="text-xs text-slate-400 truncate"></p>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <a id="lightbox-open-raw" href="#" target="_blank" rel="noopener noreferrer"
+                    class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="新窗口打开原图">
+                    <i class="fa-solid fa-arrow-up-right-from-square text-sm"></i>
+                </a>
+                <button id="close-lightbox-btn" type="button" aria-label="关闭大图预览"
+                    class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+        </div>
 
-        // 用户提供的 Firebase 配置
+        <!-- 图片画布 -->
+        <div id="lightbox-canvas" class="flex-1 flex items-center justify-center p-3 sm:p-6 overflow-hidden">
+            <img id="lightbox-img" src="" alt="大图预览"
+                class="max-h-full max-w-full object-contain rounded-xl shadow-2xl select-none">
+        </div>
+    </div>
+
+    <!-- ==================== 全局 Toast 提示 ==================== -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 -translate-y-3 transition-all duration-300">
+        <div id="toast-inner" class="bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl border border-slate-700/60 flex items-center gap-2.5 text-sm font-medium max-w-[90vw]">
+            <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toast-msg" class="truncate">操作成功</span>
+        </div>
+    </div>
+
+    <!-- ==================== Firebase v10+ Modular SDK 与业务逻辑 ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+        import {
+            getDatabase,
+            ref as dbRef,
+            push,
+            set,
+            update,
+            remove,
+            onValue
+        } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+        import {
+            getStorage,
+            ref as storageRef,
+            uploadBytesResumable,
+            getDownloadURL,
+            deleteObject
+        } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+
+        // 1. Firebase 配置初始化
         const firebaseConfig = {
             apiKey: "AIzaSyD_NiHE32TS6_FSf20xgZRBbPC2POO5Gk0",
             authDomain: "rlwarehouse.firebaseapp.com",
@@ -179,253 +518,1007 @@
             measurementId: "G-64MJFWE38V"
         };
 
-        // 初始化 Firebase
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
-        const productsRef = ref(db, 'artifacts/rlwarehouse-app/public/data/products');
+        const storage = getStorage(app);
 
-        let currentBase64Image = "";
-        let allProductsData = [];
+        // Realtime Database 核心节点
+        const productsRef = dbRef(db, "products");
+        const connectedRef = dbRef(db, ".info/connected");
 
-        // UI 元素
-        const fileInput = document.getElementById('file-input');
-        const imagePreview = document.getElementById('image-preview');
-        const previewContainer = document.getElementById('preview-container');
-        const uploadPlaceholder = document.getElementById('upload-placeholder');
-        const removeImageBtn = document.getElementById('remove-image');
-        const productForm = document.getElementById('product-form');
-        const productListEl = document.getElementById('product-list');
-        const searchInput = document.getElementById('search-input');
-        const totalCountEl = document.getElementById('total-count');
-        const totalQtyEl = document.getElementById('total-qty');
-        const connectionStatus = document.getElementById('connection-status');
+        // 常量配置
+        const OPERATOR_STORAGE_KEY = "rlwarehouse_last_operator";
+        const MAX_IMAGE_DIM = 1200;
+        const JPEG_QUALITY = 0.75;
 
-        // 提示框函数
-        function showToast(message, type = 'success') {
-            const toast = document.getElementById('toast');
-            const toastMsg = document.getElementById('toast-msg');
-            const toastIcon = document.getElementById('toast-icon');
-            
+        const STATUS_STYLES = {
+            "待入库": {
+                badge: "bg-amber-50 text-amber-700 border-amber-200",
+                dot: "bg-amber-500"
+            },
+            "已入库": {
+                badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                dot: "bg-emerald-500"
+            },
+            "退货质检": {
+                badge: "bg-sky-50 text-sky-700 border-sky-200",
+                dot: "bg-sky-500"
+            },
+            "异常件": {
+                badge: "bg-rose-50 text-rose-700 border-rose-200",
+                dot: "bg-rose-500"
+            }
+        };
+
+        // 应用状态
+        let allProducts = [];
+        let activeStatusFilter = "ALL";
+        let searchKeyword = "";
+        let isInitialLoaded = false;
+
+        // 表单图片暂存状态
+        let pendingCompressedBlob = null;
+        let pendingPreviewUrl = "";       // 本地 ObjectURL 或已有远程 URL
+        let existingImageUrl = "";        // 编辑模式下的旧图 URL
+        let existingStoragePath = "";     // 编辑模式下的旧图 Storage 路径
+        let removedExistingImage = false; // 编辑模式下是否移除了旧图
+        let isSubmitting = false;
+
+        // 删除确认暂存 ID
+        let pendingDeleteId = null;
+
+        // ==================== DOM 引用 ====================
+        const statusPing = document.getElementById("status-ping");
+        const statusCore = document.getElementById("status-core");
+        const statusText = document.getElementById("status-text");
+
+        const statTotalRecords = document.getElementById("stat-total-records");
+        const statTotalQty = document.getElementById("stat-total-qty");
+        const statTodayAdded = document.getElementById("stat-today-added");
+
+        const searchInput = document.getElementById("search-input");
+        const clearSearchBtn = document.getElementById("clear-search-btn");
+        const statusFilterBar = document.getElementById("status-filter-bar");
+        const filteredCountDesktop = document.getElementById("filtered-count-desktop");
+        const filteredCountMobile = document.getElementById("filtered-count-mobile");
+        const productListEl = document.getElementById("product-list");
+
+        // 录入/编辑弹窗
+        const openCreateBtn = document.getElementById("open-create-btn");
+        const mobileFabBtn = document.getElementById("mobile-fab-btn");
+        const productModal = document.getElementById("product-modal");
+        const productModalBackdrop = document.getElementById("product-modal-backdrop");
+        const productModalPanel = document.getElementById("product-modal-panel");
+        const closeProductModalBtn = document.getElementById("close-product-modal-btn");
+        const cancelProductModalBtn = document.getElementById("cancel-product-modal-btn");
+        const modalTitle = document.getElementById("modal-title");
+        const modalSubtitle = document.getElementById("modal-subtitle");
+        const modalTitleIcon = document.getElementById("modal-title-icon");
+        const productForm = document.getElementById("product-form");
+        const editProductIdInput = document.getElementById("edit-product-id");
+
+        // 图片上传元素
+        const cameraInput = document.getElementById("camera-input");
+        const galleryInput = document.getElementById("gallery-input");
+        const triggerCameraBtn = document.getElementById("trigger-camera-btn");
+        const triggerGalleryBtn = document.getElementById("trigger-gallery-btn");
+        const photoDropzone = document.getElementById("photo-dropzone");
+        const photoPreviewBox = document.getElementById("photo-preview-box");
+        const photoPreviewImg = document.getElementById("photo-preview-img");
+        const retakePhotoBtn = document.getElementById("retake-photo-btn");
+        const removePhotoBtn = document.getElementById("remove-photo-btn");
+        const compressInfoEl = document.getElementById("compress-info");
+        const uploadProgressWrap = document.getElementById("upload-progress-wrap");
+        const uploadProgressLabel = document.getElementById("upload-progress-label");
+        const uploadProgressPct = document.getElementById("upload-progress-pct");
+        const uploadProgressBar = document.getElementById("upload-progress-bar");
+
+        // 表单字段
+        const fieldName = document.getElementById("field-name");
+        const fieldSku = document.getElementById("field-sku");
+        const fieldQty = document.getElementById("field-qty");
+        const qtyMinusBtn = document.getElementById("qty-minus-btn");
+        const qtyPlusBtn = document.getElementById("qty-plus-btn");
+        const fieldLocation = document.getElementById("field-location");
+        const fieldStatus = document.getElementById("field-status");
+        const fieldOperator = document.getElementById("field-operator");
+        const fieldRemark = document.getElementById("field-remark");
+        const submitProductBtn = document.getElementById("submit-product-btn");
+        const submitBtnText = document.getElementById("submit-btn-text");
+
+        // 删除弹窗
+        const deleteModal = document.getElementById("delete-modal");
+        const deleteModalBackdrop = document.getElementById("delete-modal-backdrop");
+        const deletePreviewImg = document.getElementById("delete-preview-img");
+        const deletePreviewPlaceholder = document.getElementById("delete-preview-placeholder");
+        const deletePreviewName = document.getElementById("delete-preview-name");
+        const deletePreviewMeta = document.getElementById("delete-preview-meta");
+        const cancelDeleteBtn = document.getElementById("cancel-delete-btn");
+        const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
+
+        // 大图预览 Lightbox
+        const lightboxModal = document.getElementById("lightbox-modal");
+        const lightboxCanvas = document.getElementById("lightbox-canvas");
+        const lightboxImg = document.getElementById("lightbox-img");
+        const lightboxTitle = document.getElementById("lightbox-title");
+        const lightboxMeta = document.getElementById("lightbox-meta");
+        const lightboxOpenRaw = document.getElementById("lightbox-open-raw");
+        const closeLightboxBtn = document.getElementById("close-lightbox-btn");
+
+        // Toast
+        const toastEl = document.getElementById("toast");
+        const toastIcon = document.getElementById("toast-icon");
+        const toastMsg = document.getElementById("toast-msg");
+        let toastTimer = null;
+
+        // ==================== 工具函数 ====================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes || bytes <= 0) return "0 KB";
+            if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        function formatDateTime(ts) {
+            if (!ts) return "刚刚";
+            const d = new Date(ts);
+            if (Number.isNaN(d.getTime())) return "未知时间";
+            const pad = (n) => String(n).padStart(2, "0");
+            const y = d.getFullYear();
+            const m = pad(d.getMonth() + 1);
+            const day = pad(d.getDate());
+            const hh = pad(d.getHours());
+            const mm = pad(d.getMinutes());
+            const ss = pad(d.getSeconds());
+            return `${y}-${m}-${day} ${hh}:${mm}:${ss}`;
+        }
+
+        function isTodayTimestamp(ts) {
+            if (!ts) return false;
+            const d = new Date(ts);
+            const now = new Date();
+            return (
+                d.getFullYear() === now.getFullYear() &&
+                d.getMonth() === now.getMonth() &&
+                d.getDate() === now.getDate()
+            );
+        }
+
+        function showToast(message, type = "success") {
+            clearTimeout(toastTimer);
             toastMsg.textContent = message;
-            if(type === 'success') {
+            if (type === "success") {
                 toastIcon.className = "fa-solid fa-circle-check text-emerald-400";
+            } else if (type === "error") {
+                toastIcon.className = "fa-solid fa-circle-xmark text-rose-400";
             } else {
                 toastIcon.className = "fa-solid fa-triangle-exclamation text-amber-400";
             }
-
-            toast.classList.remove('translate-y-20', 'opacity-0');
-            setTimeout(() => {
-                toast.classList.add('translate-y-20', 'opacity-0');
-            }, 3000);
+            toastEl.classList.remove("opacity-0", "-translate-y-3");
+            toastEl.classList.add("opacity-100", "translate-y-0");
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove("opacity-100", "translate-y-0");
+                toastEl.classList.add("opacity-0", "-translate-y-3");
+            }, 3200);
         }
 
-        // 图片压缩转 Base64 逻辑，确保上传顺畅且适应移动端
-        fileInput.addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onload = function(event) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.createElement('canvas');
-                    let width = img.width;
-                    let height = img.height;
-                    const maxDim = 800; // 限制最大长宽，保障 Realtime Database 传输速度
-
-                    if (width > height && width > maxDim) {
-                        height = Math.round((height * maxDim) / width);
-                        width = maxDim;
-                    } else if (height >= width && height > maxDim) {
-                        width = Math.round((width * maxDim) / height);
-                        height = maxDim;
-                    }
-
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
-
-                    currentBase64Image = canvas.toDataURL('image/jpeg', 0.75);
-                    imagePreview.src = currentBase64Image;
-                    previewContainer.classList.remove('hidden');
-                    uploadPlaceholder.classList.add('hidden');
-                };
-                img.src = event.target.result;
+        function setConnectionUI(state, text) {
+            const styles = {
+                online: { ping: "bg-emerald-400", core: "bg-emerald-400", text: "text-emerald-300" },
+                connecting: { ping: "bg-amber-400", core: "bg-amber-400", text: "text-amber-200" },
+                offline: { ping: "bg-rose-500 hidden", core: "bg-rose-500", text: "text-rose-300" }
             };
-            reader.readAsDataURL(file);
-        });
+            const s = styles[state] || styles.connecting;
+            statusPing.className = `animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${s.ping}`;
+            statusCore.className = `relative inline-flex rounded-full h-2 w-2 ${s.core}`;
+            statusText.className = `text-[11px] sm:text-xs truncate ${s.text}`;
+            statusText.textContent = text;
+        }
 
-        removeImageBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            currentBase64Image = "";
-            fileInput.value = "";
-            imagePreview.src = "";
-            previewContainer.classList.add('hidden');
-            uploadPlaceholder.classList.remove('hidden');
-        });
+        function lockBodyScroll(locked) {
+            document.body.style.overflow = locked ? "hidden" : "";
+        }
 
-        // 提交表单事件
-        productForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            
-            if (!currentBase64Image) {
-                showToast("请先拍照或上传商品照片！", "error");
+        function revokeLocalPreview() {
+            if (pendingPreviewUrl && pendingPreviewUrl.startsWith("blob:")) {
+                URL.revokeObjectURL(pendingPreviewUrl);
+            }
+            pendingPreviewUrl = "";
+        }
+
+        // ==================== 前端 Canvas 图片压缩 (最大 1200px, JPEG 0.75) ====================
+        function compressImageFile(file, maxDim = MAX_IMAGE_DIM, quality = JPEG_QUALITY) {
+            return new Promise((resolve, reject) => {
+                const objectUrl = URL.createObjectURL(file);
+                const img = new Image();
+
+                img.onload = () => {
+                    try {
+                        let { width, height } = img;
+                        if (width > maxDim || height > maxDim) {
+                            if (width >= height) {
+                                height = Math.round((height * maxDim) / width);
+                                width = maxDim;
+                            } else {
+                                width = Math.round((width * maxDim) / height);
+                                height = maxDim;
+                            }
+                        }
+
+                        const canvas = document.createElement("canvas");
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext("2d");
+
+                        // 填充白色底色，避免透明 PNG 转 JPEG 时背景发黑
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        canvas.toBlob(
+                            (blob) => {
+                                URL.revokeObjectURL(objectUrl);
+                                if (!blob) {
+                                    reject(new Error("图片压缩失败，请重试"));
+                                    return;
+                                }
+                                resolve({ blob, width, height });
+                            },
+                            "image/jpeg",
+                            quality
+                        );
+                    } catch (err) {
+                        URL.revokeObjectURL(objectUrl);
+                        reject(err);
+                    }
+                };
+
+                img.onerror = () => {
+                    URL.revokeObjectURL(objectUrl);
+                    reject(new Error("无法读取该图片文件，请选择有效的照片"));
+                };
+
+                img.src = objectUrl;
+            });
+        }
+
+        // 上传压缩后的 Blob 至 Firebase Storage（带进度条回调）
+        function uploadPhotoToStorage(blob, onProgress) {
+            return new Promise((resolve, reject) => {
+                const uniqueName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+                const path = `products/${uniqueName}`;
+                const fileRef = storageRef(storage, path);
+
+                const uploadTask = uploadBytesResumable(fileRef, blob, {
+                    contentType: "image/jpeg",
+                    cacheControl: "public,max-age=31536000"
+                });
+
+                uploadTask.on(
+                    "state_changed",
+                    (snapshot) => {
+                        const pct = snapshot.totalBytes > 0
+                            ? Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)
+                            : 0;
+                        if (onProgress) onProgress(pct);
+                    },
+                    (error) => {
+                        reject(error);
+                    },
+                    async () => {
+                        try {
+                            const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
+                            resolve({ downloadUrl, storagePath: path });
+                        } catch (err) {
+                            reject(err);
+                        }
+                    }
+                );
+            });
+        }
+
+        // ==================== 图片选择交互 ====================
+        async function handleSelectedImageFile(file) {
+            if (!file) return;
+            if (!file.type.startsWith("image/")) {
+                showToast("请选择有效的图片文件", "error");
                 return;
             }
 
-            const submitBtn = document.getElementById('submit-btn');
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i><span>同步中...</span>`;
+            try {
+                compressInfoEl.textContent = "正在压缩图片...";
+                compressInfoEl.classList.remove("hidden", "text-emerald-600");
+                compressInfoEl.classList.add("text-blue-600");
 
-            const newProduct = {
-                name: document.getElementById('prod-name').value.trim(),
-                qty: parseInt(document.getElementById('prod-qty').value) || 1,
-                location: document.getElementById('prod-location').value.trim(),
-                operator: document.getElementById('prod-operator').value.trim(),
-                remark: document.getElementById('prod-remark').value.trim(),
-                image: currentBase64Image,
-                createdAt: Date.now()
-            };
+                const { blob, width, height } = await compressImageFile(file);
+                revokeLocalPreview();
 
-            push(productsRef, newProduct)
-                .then(() => {
-                    showToast("商品已成功同步至云端！");
-                    productForm.reset();
-                    currentBase64Image = "";
-                    previewContainer.classList.add('hidden');
-                    uploadPlaceholder.classList.remove('hidden');
-                })
-                .catch((error) => {
-                    console.error("同步失败:", error);
-                    showToast("同步失败，请检查网络", "error");
-                })
-                .finally(() => {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i><span>立即同步上传</span>`;
-                });
+                pendingCompressedBlob = blob;
+                removedExistingImage = false;
+                pendingPreviewUrl = URL.createObjectURL(blob);
+
+                photoPreviewImg.src = pendingPreviewUrl;
+                photoPreviewBox.classList.remove("hidden");
+                photoDropzone.classList.add("hidden");
+
+                compressInfoEl.textContent = `${width}×${height} · ${formatFileSize(file.size)} → ${formatFileSize(blob.size)}`;
+                compressInfoEl.classList.remove("text-blue-600");
+                compressInfoEl.classList.add("text-emerald-600");
+            } catch (err) {
+                console.error("图片压缩异常:", err);
+                compressInfoEl.classList.add("hidden");
+                showToast(err.message || "图片处理失败", "error");
+            } finally {
+                cameraInput.value = "";
+                galleryInput.value = "";
+            }
+        }
+
+        triggerCameraBtn.addEventListener("click", () => cameraInput.click());
+        triggerGalleryBtn.addEventListener("click", () => galleryInput.click());
+        cameraInput.addEventListener("change", (e) => handleSelectedImageFile(e.target.files?.[0]));
+        galleryInput.addEventListener("change", (e) => handleSelectedImageFile(e.target.files?.[0]));
+
+        // 点击重选：显示上传区（不丢失旧图引用直到提交或显式移除，若直接点重选就切回两个按钮）
+        retakePhotoBtn.addEventListener("click", () => {
+            photoPreviewBox.classList.add("hidden");
+            photoDropzone.classList.remove("hidden");
         });
 
-        // 监听实时数据 (Real-time sync via onValue)
-        onValue(productsRef, (snapshot) => {
-            connectionStatus.className = "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-600 text-white";
-            connectionStatus.innerHTML = `<span class="w-2 h-2 mr-1.5 bg-white rounded-full"></span> 实时同步中`;
+        removePhotoBtn.addEventListener("click", () => {
+            revokeLocalPreview();
+            pendingCompressedBlob = null;
+            removedExistingImage = true;
+            photoPreviewImg.src = "";
+            photoPreviewBox.classList.add("hidden");
+            photoDropzone.classList.remove("hidden");
+            compressInfoEl.classList.add("hidden");
+        });
 
-            const data = snapshot.val();
-            allProductsData = [];
-            
-            if (data) {
-                Object.keys(data).forEach(key => {
-                    allProductsData.push({
-                        id: key,
-                        ...data[key]
-                    });
-                });
-                // 按时间倒序排列
-                allProductsData.sort((a, b) => b.createdAt - a.createdAt);
+        // 数量步进按钮
+        qtyMinusBtn.addEventListener("click", () => {
+            const current = parseInt(fieldQty.value, 10) || 0;
+            fieldQty.value = Math.max(0, current - 1);
+        });
+        qtyPlusBtn.addEventListener("click", () => {
+            const current = parseInt(fieldQty.value, 10) || 0;
+            fieldQty.value = current + 1;
+        });
+
+        // ==================== 录入 / 编辑弹窗开关 ====================
+        function resetFormState() {
+            productForm.reset();
+            editProductIdInput.value = "";
+            revokeLocalPreview();
+            pendingCompressedBlob = null;
+            existingImageUrl = "";
+            existingStoragePath = "";
+            removedExistingImage = false;
+            fieldQty.value = "1";
+            fieldStatus.value = "待入库";
+
+            // 自动记忆上次操作人
+            const savedOperator = localStorage.getItem(OPERATOR_STORAGE_KEY) || "";
+            fieldOperator.value = savedOperator;
+
+            photoPreviewImg.src = "";
+            photoPreviewBox.classList.add("hidden");
+            photoDropzone.classList.remove("hidden");
+            compressInfoEl.classList.add("hidden");
+            uploadProgressWrap.classList.add("hidden");
+            uploadProgressBar.style.width = "0%";
+            uploadProgressPct.textContent = "0%";
+        }
+
+        function openProductModal(editItem = null) {
+            resetFormState();
+
+            if (editItem) {
+                editProductIdInput.value = editItem.id;
+                modalTitle.textContent = "编辑商品信息";
+                modalSubtitle.textContent = "修改后将立即同步到所有在线设备";
+                modalTitleIcon.className = "fa-solid fa-pen-to-square text-sm";
+                submitBtnText.textContent = "保存修改并同步";
+
+                fieldName.value = editItem.name || "";
+                fieldSku.value = editItem.sku || "";
+                fieldQty.value = editItem.qty ?? 1;
+                fieldLocation.value = editItem.location || "";
+                fieldStatus.value = STATUS_STYLES[editItem.status] ? editItem.status : "待入库";
+                fieldOperator.value = editItem.operator || localStorage.getItem(OPERATOR_STORAGE_KEY) || "";
+                fieldRemark.value = editItem.remark || "";
+
+                const imgSrc = editItem.imageUrl || editItem.image || "";
+                if (imgSrc) {
+                    existingImageUrl = imgSrc;
+                    existingStoragePath = editItem.storagePath || "";
+                    photoPreviewImg.src = imgSrc;
+                    photoPreviewBox.classList.remove("hidden");
+                    photoDropzone.classList.add("hidden");
+                }
+            } else {
+                modalTitle.textContent = "拍照 / 录入商品";
+                modalSubtitle.textContent = "照片将自动压缩后实时同步至团队";
+                modalTitleIcon.className = "fa-solid fa-camera-retro text-sm";
+                submitBtnText.textContent = "保存并实时同步";
             }
 
-            renderProducts(allProductsData);
-        }, (error) => {
-            console.error("Firebase 监听错误:", error);
-            connectionStatus.className = "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-rose-600 text-white";
-            connectionStatus.innerHTML = `<span class="w-2 h-2 mr-1.5 bg-white rounded-full"></span> 连接断开`;
+            productModal.classList.remove("hidden");
+            lockBodyScroll(true);
+
+            requestAnimationFrame(() => {
+                productModalBackdrop.classList.remove("opacity-0");
+                productModalBackdrop.classList.add("opacity-100");
+                productModalPanel.classList.remove("translate-y-6", "opacity-0");
+                productModalPanel.classList.add("translate-y-0", "opacity-100");
+            });
+        }
+
+        function closeProductModal() {
+            if (isSubmitting) return;
+            productModalBackdrop.classList.remove("opacity-100");
+            productModalBackdrop.classList.add("opacity-0");
+            productModalPanel.classList.remove("translate-y-0", "opacity-100");
+            productModalPanel.classList.add("translate-y-6", "opacity-0");
+
+            setTimeout(() => {
+                productModal.classList.add("hidden");
+                revokeLocalPreview();
+                if (deleteModal.classList.contains("hidden") && lightboxModal.classList.contains("hidden")) {
+                    lockBodyScroll(false);
+                }
+            }, 220);
+        }
+
+        openCreateBtn.addEventListener("click", () => openProductModal(null));
+        mobileFabBtn.addEventListener("click", () => openProductModal(null));
+        closeProductModalBtn.addEventListener("click", closeProductModal);
+        cancelProductModalBtn.addEventListener("click", closeProductModal);
+        productModalBackdrop.addEventListener("click", closeProductModal);
+
+        // ==================== 表单提交（新增 & 编辑） ====================
+        productForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (isSubmitting) return;
+
+            const name = fieldName.value.trim();
+            if (!name) {
+                showToast("请填写商品名称 / 标题", "warning");
+                fieldName.focus();
+                return;
+            }
+
+            const sku = fieldSku.value.trim();
+            const qty = Math.max(0, parseInt(fieldQty.value, 10) || 0);
+            const location = fieldLocation.value.trim();
+            const status = fieldStatus.value || "待入库";
+            const operator = fieldOperator.value.trim();
+            const remark = fieldRemark.value.trim();
+            const editId = editProductIdInput.value.trim();
+
+            // 记忆操作人姓名
+            if (operator) {
+                localStorage.setItem(OPERATOR_STORAGE_KEY, operator);
+            }
+
+            isSubmitting = true;
+            submitProductBtn.disabled = true;
+            submitBtnText.textContent = pendingCompressedBlob ? "正在上传照片..." : "正在同步数据...";
+
+            let finalImageUrl = removedExistingImage ? "" : existingImageUrl;
+            let finalStoragePath = removedExistingImage ? "" : existingStoragePath;
+            const oldStoragePathToClean = (pendingCompressedBlob || removedExistingImage) ? existingStoragePath : "";
+
+            try {
+                // 如果用户选择了新照片，先上传至 Firebase Storage
+                if (pendingCompressedBlob) {
+                    uploadProgressWrap.classList.remove("hidden");
+                    uploadProgressLabel.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 正在上传压缩照片...`;
+                    uploadProgressBar.style.width = "5%";
+                    uploadProgressPct.textContent = "5%";
+
+                    const uploaded = await uploadPhotoToStorage(pendingCompressedBlob, (pct) => {
+                        const clamped = Math.max(5, pct);
+                        uploadProgressBar.style.width = `${clamped}%`;
+                        uploadProgressPct.textContent = `${pct}%`;
+                    });
+
+                    finalImageUrl = uploaded.downloadUrl;
+                    finalStoragePath = uploaded.storagePath;
+                    uploadProgressLabel.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> 照片上传完成，正在写入数据库...`;
+                }
+
+                const now = Date.now();
+
+                if (editId) {
+                    const itemRef = dbRef(db, `products/${editId}`);
+                    await update(itemRef, {
+                        name,
+                        sku,
+                        qty,
+                        location,
+                        status,
+                        operator,
+                        remark,
+                        imageUrl: finalImageUrl,
+                        storagePath: finalStoragePath,
+                        updatedAt: now
+                    });
+
+                    // 后台尝试清理被替换/移除的旧 Storage 文件（忽略失败）
+                    if (oldStoragePathToClean && oldStoragePathToClean !== finalStoragePath) {
+                        deleteObject(storageRef(storage, oldStoragePathToClean)).catch(() => {});
+                    }
+
+                    showToast("商品信息已更新并实时同步");
+                } else {
+                    const newItemRef = push(productsRef);
+                    await set(newItemRef, {
+                        name,
+                        sku,
+                        qty,
+                        location,
+                        status,
+                        operator,
+                        remark,
+                        imageUrl: finalImageUrl,
+                        storagePath: finalStoragePath,
+                        createdAt: now,
+                        updatedAt: now
+                    });
+                    showToast("新商品已录入并实时同步");
+                }
+
+                isSubmitting = false;
+                closeProductModal();
+            } catch (err) {
+                console.error("保存失败:", err);
+                let msg = "保存失败，请检查网络连接";
+                if (err?.code === "storage/unauthorized") {
+                    msg = "照片上传被拒绝：请检查 Firebase Storage 安全规则权限";
+                } else if (err?.code === "PERMISSION_DENIED") {
+                    msg = "数据库写入被拒绝：请检查 Realtime Database 规则";
+                }
+                showToast(msg, "error");
+            } finally {
+                isSubmitting = false;
+                submitProductBtn.disabled = false;
+                submitBtnText.textContent = editProductIdInput.value ? "保存修改并同步" : "保存并实时同步";
+                uploadProgressWrap.classList.add("hidden");
+            }
         });
 
-        // 渲染商品列表
-        function renderProducts(list) {
-            totalCountEl.textContent = list.length;
-            const totalQty = list.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-            totalQtyEl.textContent = totalQty;
+        // ==================== 删除二次确认弹窗 ====================
+        function openDeleteModal(item) {
+            pendingDeleteId = item.id;
+            deletePreviewName.textContent = item.name || "未命名商品";
+            const metaParts = [];
+            if (item.sku) metaParts.push(`SKU: ${item.sku}`);
+            metaParts.push(`数量: ${item.qty ?? 0}`);
+            if (item.location) metaParts.push(`库位: ${item.location}`);
+            deletePreviewMeta.textContent = metaParts.join(" · ");
+
+            const imgSrc = item.imageUrl || item.image || "";
+            if (imgSrc) {
+                deletePreviewImg.src = imgSrc;
+                deletePreviewImg.classList.remove("hidden");
+                deletePreviewPlaceholder.classList.add("hidden");
+            } else {
+                deletePreviewImg.src = "";
+                deletePreviewImg.classList.add("hidden");
+                deletePreviewPlaceholder.classList.remove("hidden");
+            }
+
+            deleteModal.classList.remove("hidden");
+            lockBodyScroll(true);
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            deleteModal.classList.add("hidden");
+            if (productModal.classList.contains("hidden") && lightboxModal.classList.contains("hidden")) {
+                lockBodyScroll(false);
+            }
+        }
+
+        cancelDeleteBtn.addEventListener("click", closeDeleteModal);
+        deleteModalBackdrop.addEventListener("click", closeDeleteModal);
+
+        confirmDeleteBtn.addEventListener("click", async () => {
+            if (!pendingDeleteId) return;
+            const targetItem = allProducts.find((p) => p.id === pendingDeleteId);
+            const targetId = pendingDeleteId;
+
+            confirmDeleteBtn.disabled = true;
+            confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>删除中...</span>`;
+
+            try {
+                await remove(dbRef(db, `products/${targetId}`));
+
+                // 同步尝试删除关联的 Storage 照片文件（不阻塞主流程）
+                if (targetItem?.storagePath) {
+                    deleteObject(storageRef(storage, targetItem.storagePath)).catch(() => {});
+                }
+
+                showToast("记录已删除并同步");
+                closeDeleteModal();
+            } catch (err) {
+                console.error("删除失败:", err);
+                showToast("删除失败，请检查网络或权限", "error");
+            } finally {
+                confirmDeleteBtn.disabled = false;
+                confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-trash-can text-xs"></i><span>确认删除</span>`;
+            }
+        });
+
+        // ==================== 全屏大图预览 (Lightbox) ====================
+        function openLightbox(item) {
+            const imgSrc = item.imageUrl || item.image || "";
+            if (!imgSrc) return;
+
+            lightboxImg.src = imgSrc;
+            lightboxTitle.textContent = item.name || "商品照片";
+
+            const metaParts = [];
+            if (item.sku) metaParts.push(`SKU: ${item.sku}`);
+            if (item.location) metaParts.push(`库位: ${item.location}`);
+            if (item.operator) metaParts.push(`操作人: ${item.operator}`);
+            metaParts.push(formatDateTime(item.createdAt));
+            lightboxMeta.textContent = metaParts.join(" · ");
+
+            lightboxOpenRaw.href = imgSrc;
+            lightboxModal.classList.remove("hidden");
+            lockBodyScroll(true);
+        }
+
+        function closeLightbox() {
+            lightboxModal.classList.add("hidden");
+            lightboxImg.src = "";
+            if (productModal.classList.contains("hidden") && deleteModal.classList.contains("hidden")) {
+                lockBodyScroll(false);
+            }
+        }
+
+        closeLightboxBtn.addEventListener("click", closeLightbox);
+        lightboxCanvas.addEventListener("click", (e) => {
+            if (e.target === lightboxCanvas) closeLightbox();
+        });
+
+        // 键盘 ESC 关闭弹窗
+        document.addEventListener("keydown", (e) => {
+            if (e.key !== "Escape") return;
+            if (!lightboxModal.classList.contains("hidden")) {
+                closeLightbox();
+            } else if (!deleteModal.classList.contains("hidden")) {
+                closeDeleteModal();
+            } else if (!productModal.classList.contains("hidden")) {
+                closeProductModal();
+            }
+        });
+
+        // ==================== 统计与列表渲染 ====================
+        function updateStatsAndChipCounts() {
+            const totalRecords = allProducts.length;
+            const totalQty = allProducts.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+            const todayAdded = allProducts.filter((item) => isTodayTimestamp(item.createdAt)).length;
+
+            statTotalRecords.textContent = totalRecords.toLocaleString();
+            statTotalQty.textContent = totalQty.toLocaleString();
+            statTodayAdded.textContent = todayAdded.toLocaleString();
+
+            // 各状态计数
+            const counts = {
+                ALL: totalRecords,
+                "待入库": 0,
+                "已入库": 0,
+                "退货质检": 0,
+                "异常件": 0
+            };
+            allProducts.forEach((item) => {
+                const st = item.status || "待入库";
+                if (counts[st] !== undefined) counts[st] += 1;
+            });
+
+            statusFilterBar.querySelectorAll(".filter-chip").forEach((btn) => {
+                const statusKey = btn.dataset.status;
+                const badgeEl = btn.querySelector(".chip-count");
+                if (badgeEl) badgeEl.textContent = counts[statusKey] ?? 0;
+            });
+        }
+
+        function getFilteredProducts() {
+            const kw = searchKeyword.toLowerCase();
+            return allProducts.filter((item) => {
+                const itemStatus = item.status || "待入库";
+                if (activeStatusFilter !== "ALL" && itemStatus !== activeStatusFilter) {
+                    return false;
+                }
+                if (!kw) return true;
+
+                const haystack = [
+                    item.name,
+                    item.sku,
+                    item.location,
+                    item.operator,
+                    item.remark
+                ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase();
+
+                return haystack.includes(kw);
+            });
+        }
+
+        function renderProductList() {
+            const list = getFilteredProducts();
+            filteredCountDesktop.textContent = list.length;
+            filteredCountMobile.textContent = list.length;
+
+            if (!isInitialLoaded) return;
 
             if (list.length === 0) {
+                const hasFilter = Boolean(searchKeyword || activeStatusFilter !== "ALL");
                 productListEl.innerHTML = `
-                    <div class="col-span-full py-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200">
-                        <i class="fa-solid fa-box-open text-3xl mb-2 text-slate-300"></i>
-                        <p class="text-sm">暂无商品记录，快去左侧录入第一件商品吧！</p>
+                    <div class="col-span-full py-14 px-4 text-center bg-white rounded-2xl border border-slate-200/80 shadow-soft">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i class="fa-solid ${hasFilter ? "fa-filter-circle-xmark" : "fa-box-open"} text-2xl"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-700">
+                            ${hasFilter ? "未找到符合筛选条件的商品" : "暂无商品记录"}
+                        </p>
+                        <p class="text-xs text-slate-400 mt-1">
+                            ${hasFilter ? "尝试更换搜索关键词或切换状态标签" : "点击右上角「+ 拍照/录入商品」开始记录库存"}
+                        </p>
+                        ${hasFilter ? `
+                            <button type="button" data-action="reset-filters"
+                                class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-rotate-left"></i> 重置筛选条件
+                            </button>
+                        ` : ""}
                     </div>
                 `;
                 return;
             }
 
-            productListEl.innerHTML = list.map(item => `
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col justify-between hover:shadow-md transition">
-                    <div class="flex p-4 gap-4">
-                        <div class="w-24 h-24 bg-slate-100 rounded-xl overflow-hidden flex-shrink-0 cursor-pointer relative group" onclick="openModal('${item.image}')">
-                            <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition">
-                            <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white">
-                                <i class="fa-solid fa-magnifying-glass-plus"></i>
+            productListEl.innerHTML = list.map((item) => {
+                const safeId = escapeHtml(item.id);
+                const safeName = escapeHtml(item.name || "未命名商品");
+                const safeSku = escapeHtml(item.sku || "");
+                const safeLocation = escapeHtml(item.location || "");
+                const safeOperator = escapeHtml(item.operator || "未填写");
+                const safeRemark = escapeHtml(item.remark || "");
+                const status = item.status || "待入库";
+                const statusStyle = STATUS_STYLES[status] || STATUS_STYLES["待入库"];
+                const qty = Number.isFinite(Number(item.qty)) ? Number(item.qty) : 0;
+                const imgSrc = item.imageUrl || item.image || "";
+                const timeStr = formatDateTime(item.createdAt);
+
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200/80 shadow-soft hover:shadow-md hover:border-slate-300/80 transition flex flex-col overflow-hidden">
+                        <!-- 主体内容 -->
+                        <div class="p-3.5 sm:p-4 flex gap-3.5 flex-1">
+                            <!-- 缩略图 -->
+                            ${imgSrc ? `
+                                <button type="button" data-action="preview" data-id="${safeId}"
+                                    class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 flex-shrink-0 relative group cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <img src="${escapeHtml(imgSrc)}" alt="${safeName}" loading="lazy"
+                                        class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                                    <span class="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-lg bg-slate-900/65 text-white text-[10px] flex items-center justify-center backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition">
+                                        <i class="fa-solid fa-expand"></i>
+                                    </span>
+                                </button>
+                            ` : `
+                                <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-slate-100 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 flex-shrink-0">
+                                    <i class="fa-regular fa-image text-xl mb-1"></i>
+                                    <span class="text-[10px]">无照片</span>
+                                </div>
+                            `}
+
+                            <!-- 右侧信息 -->
+                            <div class="flex-1 min-w-0 flex flex-col justify-between">
+                                <div>
+                                    <!-- 状态徽章 + 数量 -->
+                                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusStyle.badge}">
+                                            <span class="w-1.5 h-1.5 rounded-full ${statusStyle.dot}"></span>
+                                            ${escapeHtml(status)}
+                                        </span>
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold tabular-nums">
+                                            <span class="text-[10px] font-normal text-slate-500">×</span>${qty}
+                                        </span>
+                                    </div>
+
+                                    <!-- 标题 -->
+                                    <h3 class="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug line-clamp-2 break-words" title="${safeName}">
+                                        ${safeName}
+                                    </h3>
+
+                                    <!-- SKU -->
+                                    ${safeSku ? `
+                                        <div class="mt-1.5">
+                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-[11px] max-w-full truncate">
+                                                <i class="fa-solid fa-barcode text-[10px] text-slate-400"></i>
+                                                <span class="truncate">${safeSku}</span>
+                                            </span>
+                                        </div>
+                                    ` : ""}
+                                </div>
+
+                                <!-- 库位与操作人 -->
+                                <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                                    ${safeLocation ? `
+                                        <span class="inline-flex items-center gap-1 min-w-0 max-w-full">
+                                            <i class="fa-solid fa-location-dot text-[10px] text-blue-500"></i>
+                                            <span class="font-medium text-slate-700 truncate">${safeLocation}</span>
+                                        </span>
+                                    ` : ""}
+                                    <span class="inline-flex items-center gap-1 min-w-0">
+                                        <i class="fa-regular fa-user text-[10px] text-slate-400"></i>
+                                        <span class="truncate">${safeOperator}</span>
+                                    </span>
+                                </div>
                             </div>
                         </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="flex justify-between items-start">
-                                <h3 class="font-bold text-slate-900 text-sm truncate" title="${item.name}">${item.name}</h3>
-                                <button onclick="deleteProduct('${item.id}')" class="text-slate-300 hover:text-rose-600 transition p-1" title="删除记录">
-                                    <i class="fa-solid fa-trash-can text-xs"></i>
+
+                        <!-- 备注行 -->
+                        ${safeRemark ? `
+                            <div class="px-3.5 sm:px-4 py-2 bg-slate-50/80 border-t border-slate-100 text-xs text-slate-600 flex items-start gap-1.5">
+                                <i class="fa-regular fa-note-sticky text-slate-400 mt-0.5 flex-shrink-0"></i>
+                                <p class="line-clamp-2 break-words">${safeRemark}</p>
+                            </div>
+                        ` : ""}
+
+                        <!-- 底部时间与操作按钮 -->
+                        <div class="px-3.5 sm:px-4 py-2.5 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-slate-400 tabular-nums truncate">
+                                <i class="fa-regular fa-clock mr-1"></i>${timeStr}
+                            </span>
+                            <div class="flex items-center gap-1.5 flex-shrink-0">
+                                <button type="button" data-action="edit" data-id="${safeId}"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer">
+                                    <i class="fa-regular fa-pen-to-square"></i>
+                                    <span>编辑</span>
+                                </button>
+                                <button type="button" data-action="delete" data-id="${safeId}"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                    <span>删除</span>
                                 </button>
                             </div>
-                            <div class="mt-2 grid grid-cols-2 gap-1 text-xs text-slate-600">
-                                <div>数量: <strong class="text-slate-900">${item.qty}</strong></div>
-                                <div>库位: <span class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 font-mono font-medium">${item.location}</span></div>
-                                <div class="col-span-2 truncate">拍照人: <span class="text-slate-800">${item.operator}</span></div>
-                            </div>
                         </div>
-                    </div>
-                    ${item.remark ? `
-                        <div class="px-4 py-2 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 truncate">
-                            <i class="fa-solid fa-note-sticky mr-1 text-indigo-500"></i> 备注: ${item.remark}
-                        </div>
-                    ` : ''}
-                    <div class="px-4 py-2 bg-slate-50/50 border-t border-slate-100 flex justify-between items-center text-[10px] text-slate-400">
-                        <span>${new Date(item.createdAt).toLocaleString()}</span>
-                        <span class="text-indigo-600 font-medium">实时同步</span>
-                    </div>
-                </div>
-            `).join('');
+                    </article>
+                `;
+            }).join("");
         }
 
-        // 全局挂载删除与弹窗方法
-        window.deleteProduct = function(id) {
-            if (confirm("确定要删除这条商品记录吗？")) {
-                const itemRef = ref(db, `artifacts/rlwarehouse-app/public/data/products/${id}`);
-                remove(itemRef).then(() => {
-                    showToast("记录已删除");
-                }).catch(() => {
-                    showToast("删除失败", "error");
-                });
+        // ==================== 列表事件委托（预览 / 编辑 / 删除 / 重置筛选） ====================
+        productListEl.addEventListener("click", (e) => {
+            const actionBtn = e.target.closest("[data-action]");
+            if (!actionBtn) return;
+
+            const action = actionBtn.dataset.action;
+            if (action === "reset-filters") {
+                searchKeyword = "";
+                searchInput.value = "";
+                clearSearchBtn.classList.add("hidden");
+                setActiveStatusChip("ALL");
+                renderProductList();
+                return;
             }
-        }
 
-        const modal = document.getElementById('image-modal');
-        const modalImg = document.getElementById('modal-img');
-        const closeModal = document.getElementById('close-modal');
+            const id = actionBtn.dataset.id;
+            const item = allProducts.find((p) => p.id === id);
+            if (!item) return;
 
-        window.openModal = function(imgSrc) {
-            modalImg.src = imgSrc;
-            modal.classList.remove('hidden');
-        }
-
-        closeModal.addEventListener('click', () => {
-            modal.classList.add('hidden');
-        });
-
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) {
-                modal.classList.add('hidden');
+            if (action === "preview") {
+                openLightbox(item);
+            } else if (action === "edit") {
+                openProductModal(item);
+            } else if (action === "delete") {
+                openDeleteModal(item);
             }
         });
 
-        // 搜索过滤监听
-        searchInput.addEventListener('input', (e) => {
-            const keyword = e.target.value.toLowerCase().trim();
-            const filtered = allProductsData.filter(item => 
-                item.name.toLowerCase().includes(keyword) || 
-                item.location.toLowerCase().includes(keyword) || 
-                item.operator.toLowerCase().includes(keyword) ||
-                (item.remark && item.remark.toLowerCase().includes(keyword))
-            );
-            renderProducts(filtered);
+        // ==================== 搜索与状态筛选交互 ====================
+        function setActiveStatusChip(statusKey) {
+            activeStatusFilter = statusKey;
+            statusFilterBar.querySelectorAll(".filter-chip").forEach((btn) => {
+                const isSelected = btn.dataset.status === statusKey;
+                if (isSelected) {
+                    btn.className = "filter-chip active shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer bg-slate-900 text-white shadow-sm";
+                } else {
+                    btn.className = "filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900";
+                }
+            });
+        }
+
+        statusFilterBar.addEventListener("click", (e) => {
+            const chip = e.target.closest(".filter-chip");
+            if (!chip) return;
+            setActiveStatusChip(chip.dataset.status);
+            renderProductList();
         });
+
+        searchInput.addEventListener("input", (e) => {
+            searchKeyword = e.target.value.trim();
+            clearSearchBtn.classList.toggle("hidden", !searchKeyword);
+            renderProductList();
+        });
+
+        clearSearchBtn.addEventListener("click", () => {
+            searchKeyword = "";
+            searchInput.value = "";
+            clearSearchBtn.classList.add("hidden");
+            searchInput.focus();
+            renderProductList();
+        });
+
+        // ==================== Firebase 实时监听 ====================
+        // 1. 监听 Realtime Database 在线连接状态
+        onValue(connectedRef, (snap) => {
+            if (snap.val() === true) {
+                setConnectionUI("online", "实时在线 · 多端自动同步");
+            } else {
+                setConnectionUI("offline", "连接断开 · 正在尝试重连...");
+            }
+        });
+
+        // 浏览器网络状态辅助提示
+        window.addEventListener("offline", () => {
+            setConnectionUI("offline", "网络已断开 · 等待恢复");
+        });
+
+        // 2. 监听 /products 节点实时变更
+        onValue(
+            productsRef,
+            (snapshot) => {
+                isInitialLoaded = true;
+                const data = snapshot.val();
+                const parsed = [];
+
+                if (data && typeof data === "object") {
+                    Object.keys(data).forEach((key) => {
+                        const row = data[key];
+                        if (row && typeof row === "object") {
+                            parsed.push({
+                                id: key,
+                                ...row
+                            });
+                        }
+                    });
+                }
+
+                // 按创建时间倒序排列
+                parsed.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+                allProducts = parsed;
+
+                updateStatsAndChipCounts();
+                renderProductList();
+            },
+            (error) => {
+                console.error("监听 /products 失败:", error);
+                setConnectionUI("offline", "同步异常 · 请检查数据库规则");
+                productListEl.innerHTML = `
+                    <div class="col-span-full py-12 px-4 text-center bg-white rounded-2xl border border-rose-200 shadow-soft">
+                        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+                            <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-rose-700">无法读取云端库存数据</p>
+                        <p class="text-xs text-slate-500 mt-1">请检查网络连接或 Firebase Realtime Database 读写权限规则</p>
+                    </div>
+                `;
+            }
+        );
     </script>
 </body>
 </html>
