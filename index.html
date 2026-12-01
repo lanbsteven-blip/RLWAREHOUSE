@@ -522,6 +522,10 @@
         const db = getDatabase(app);
         const storage = getStorage(app);
 
+        // 缩短 Storage 重试超时，避免权限未开或 Bucket 未初始化时前端长时间卡顿
+        storage.maxUploadRetryTime = 6000;
+        storage.maxOperationRetryTime = 6000;
+
         // Realtime Database 核心节点
         const productsRef = dbRef(db, "products");
         const connectedRef = dbRef(db, ".info/connected");
@@ -530,6 +534,14 @@
         const OPERATOR_STORAGE_KEY = "rlwarehouse_last_operator";
         const MAX_IMAGE_DIM = 1200;
         const JPEG_QUALITY = 0.75;
+        const FALLBACK_MAX_BYTES = 350 * 1024;
+        const FALLBACK_MAX_DIM = 960;
+        const FALLBACK_JPEG_QUALITY = 0.68;
+        const STORAGE_IDLE_TIMEOUT_MS = 8000;
+        const STORAGE_TOTAL_TIMEOUT_MS = 20000;
+
+        // 若本会话检测到 Storage 暂不可用，自动切为极速 Base64 兜底，避免连拍时反复等待
+        let storageFallbackOnly = false;
 
         const STATUS_STYLES = {
             "待入库": {
@@ -791,7 +803,26 @@
             });
         }
 
-        // 上传压缩后的 Blob 至 Firebase Storage（带进度条回调）
+        // Blob 转 Base64 Data URL
+        function blobToDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ""));
+                reader.onerror = () => reject(new Error("图片编码失败"));
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        // 兜底方案：当 Storage 不可用时，将压缩后的图片转为适合 RTDB 极速同步的 Base64
+        async function buildFallbackBase64(blob) {
+            if (blob.size <= FALLBACK_MAX_BYTES) {
+                return blobToDataUrl(blob);
+            }
+            const tighter = await compressImageFile(blob, FALLBACK_MAX_DIM, FALLBACK_JPEG_QUALITY);
+            return blobToDataUrl(tighter.blob);
+        }
+
+        // 上传压缩后的 Blob 至 Firebase Storage（带进度条回调与超时保护）
         function uploadPhotoToStorage(blob, onProgress) {
             return new Promise((resolve, reject) => {
                 const uniqueName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
@@ -803,23 +834,61 @@
                     cacheControl: "public,max-age=31536000"
                 });
 
+                let settled = false;
+                let hasProgress = false;
+
+                const finishReject = (err) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(idleTimer);
+                    clearTimeout(totalTimer);
+                    reject(err);
+                };
+
+                const finishResolve = (val) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(idleTimer);
+                    clearTimeout(totalTimer);
+                    resolve(val);
+                };
+
+                // 若 8 秒内完全无上传进度（常见于 CORS / Bucket 未启用 / 规则静默拒绝），立即中断并走兜底
+                const idleTimer = setTimeout(() => {
+                    if (!hasProgress && !settled) {
+                        uploadTask.cancel();
+                        finishReject(new Error("storage/idle-timeout"));
+                    }
+                }, STORAGE_IDLE_TIMEOUT_MS);
+
+                // 总耗时保护
+                const totalTimer = setTimeout(() => {
+                    if (!settled) {
+                        uploadTask.cancel();
+                        finishReject(new Error("storage/total-timeout"));
+                    }
+                }, STORAGE_TOTAL_TIMEOUT_MS);
+
                 uploadTask.on(
                     "state_changed",
                     (snapshot) => {
+                        if (snapshot.bytesTransferred > 0) {
+                            hasProgress = true;
+                        }
                         const pct = snapshot.totalBytes > 0
                             ? Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)
                             : 0;
                         if (onProgress) onProgress(pct);
                     },
                     (error) => {
-                        reject(error);
+                        finishReject(error);
                     },
                     async () => {
                         try {
                             const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
-                            resolve({ downloadUrl, storagePath: path });
+                            finishResolve({ downloadUrl, storagePath: path });
                         } catch (err) {
-                            reject(err);
+                            finishReject(err);
                         }
                     }
                 );
@@ -1016,25 +1085,53 @@
 
             let finalImageUrl = removedExistingImage ? "" : existingImageUrl;
             let finalStoragePath = removedExistingImage ? "" : existingStoragePath;
+            let finalStorageMode = finalImageUrl
+                ? (finalImageUrl.startsWith("data:") ? "inline" : "storage")
+                : "";
             const oldStoragePathToClean = (pendingCompressedBlob || removedExistingImage) ? existingStoragePath : "";
 
             try {
-                // 如果用户选择了新照片，先上传至 Firebase Storage
+                // 如果用户选择了新照片：优先上传 Firebase Storage，权限未开或异常时无缝自动降级为压缩 Base64 写入 RTDB
                 if (pendingCompressedBlob) {
                     uploadProgressWrap.classList.remove("hidden");
-                    uploadProgressLabel.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 正在上传压缩照片...`;
-                    uploadProgressBar.style.width = "5%";
-                    uploadProgressPct.textContent = "5%";
+                    uploadProgressBar.style.width = "10%";
+                    uploadProgressPct.textContent = "10%";
 
-                    const uploaded = await uploadPhotoToStorage(pendingCompressedBlob, (pct) => {
-                        const clamped = Math.max(5, pct);
-                        uploadProgressBar.style.width = `${clamped}%`;
-                        uploadProgressPct.textContent = `${pct}%`;
-                    });
+                    let uploadedToStorage = false;
 
-                    finalImageUrl = uploaded.downloadUrl;
-                    finalStoragePath = uploaded.storagePath;
-                    uploadProgressLabel.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> 照片上传完成，正在写入数据库...`;
+                    if (!storageFallbackOnly) {
+                        uploadProgressLabel.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 正在上传压缩照片...`;
+                        try {
+                            const uploaded = await uploadPhotoToStorage(pendingCompressedBlob, (pct) => {
+                                const clamped = Math.max(10, pct);
+                                uploadProgressBar.style.width = `${clamped}%`;
+                                uploadProgressPct.textContent = `${pct}%`;
+                            });
+
+                            finalImageUrl = uploaded.downloadUrl;
+                            finalStoragePath = uploaded.storagePath;
+                            finalStorageMode = "storage";
+                            uploadedToStorage = true;
+                            uploadProgressLabel.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> 照片上传完成，正在写入数据库...`;
+                        } catch (storageErr) {
+                            console.warn("[RLWarehouse] Firebase Storage 上传不可用，已自动切换压缩 Base64 兜底同步:", storageErr);
+                            storageFallbackOnly = true;
+                        }
+                    }
+
+                    if (!uploadedToStorage) {
+                        uploadProgressLabel.innerHTML = `<i class="fa-solid fa-bolt text-blue-600"></i> 正在以极速压缩模式同步照片...`;
+                        uploadProgressBar.style.width = "75%";
+                        uploadProgressPct.textContent = "75%";
+
+                        finalImageUrl = await buildFallbackBase64(pendingCompressedBlob);
+                        finalStoragePath = "";
+                        finalStorageMode = "inline";
+
+                        uploadProgressBar.style.width = "100%";
+                        uploadProgressPct.textContent = "100%";
+                        uploadProgressLabel.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> 照片压缩就绪，正在同步数据...`;
+                    }
                 }
 
                 const now = Date.now();
@@ -1051,6 +1148,7 @@
                         remark,
                         imageUrl: finalImageUrl,
                         storagePath: finalStoragePath,
+                        imageStorageMode: finalStorageMode,
                         updatedAt: now
                     });
 
@@ -1072,6 +1170,7 @@
                         remark,
                         imageUrl: finalImageUrl,
                         storagePath: finalStoragePath,
+                        imageStorageMode: finalStorageMode,
                         createdAt: now,
                         updatedAt: now
                     });
@@ -1083,9 +1182,7 @@
             } catch (err) {
                 console.error("保存失败:", err);
                 let msg = "保存失败，请检查网络连接";
-                if (err?.code === "storage/unauthorized") {
-                    msg = "照片上传被拒绝：请检查 Firebase Storage 安全规则权限";
-                } else if (err?.code === "PERMISSION_DENIED") {
+                if (err?.code === "PERMISSION_DENIED") {
                     msg = "数据库写入被拒绝：请检查 Realtime Database 规则";
                 }
                 showToast(msg, "error");
@@ -1176,6 +1273,18 @@
             lightboxMeta.textContent = metaParts.join(" · ");
 
             lightboxOpenRaw.href = imgSrc;
+            if (imgSrc.startsWith("data:")) {
+                const safeFileBase = (item.sku || item.name || "product").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40);
+                lightboxOpenRaw.setAttribute("download", `${safeFileBase}.jpg`);
+                lightboxOpenRaw.removeAttribute("target");
+                lightboxOpenRaw.title = "下载照片";
+                lightboxOpenRaw.innerHTML = `<i class="fa-solid fa-download text-sm"></i>`;
+            } else {
+                lightboxOpenRaw.removeAttribute("download");
+                lightboxOpenRaw.setAttribute("target", "_blank");
+                lightboxOpenRaw.title = "新窗口打开原图";
+                lightboxOpenRaw.innerHTML = `<i class="fa-solid fa-arrow-up-right-from-square text-sm"></i>`;
+            }
             lightboxModal.classList.remove("hidden");
             lockBodyScroll(true);
         }

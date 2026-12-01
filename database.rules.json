@@ -1,0 +1,9 @@
+{
+  "rules": {
+    "products": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["createdAt", "status"]
+    }
+  }
+}
