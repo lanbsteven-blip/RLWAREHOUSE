@@ -160,6 +160,12 @@
                     <span class="hidden sm:inline">+ 拍照/录入商品</span>
                     <span class="sm:hidden">+ 录入</span>
                 </button>
+
+                <!-- 团队安全设置齿轮按钮 -->
+                <button id="open-settings-btn" type="button" title="团队访问口令与安全设置" aria-label="团队安全设置"
+                    class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white border border-slate-700 flex items-center justify-center transition cursor-pointer">
+                    <i class="fa-solid fa-gear text-sm"></i>
+                </button>
             </div>
         </div>
     </header>
@@ -220,9 +226,17 @@
                     </button>
                 </div>
 
-                <!-- 筛选结果计数（桌面端显示） -->
-                <div class="hidden md:flex items-center text-xs text-slate-500 whitespace-nowrap px-1">
-                    <span>当前展示 <strong id="filtered-count-desktop" class="text-slate-800">0</strong> 条记录</span>
+                <!-- 右侧：筛选计数与回收站入口 -->
+                <div class="flex items-center justify-between md:justify-end gap-2.5">
+                    <div class="text-xs text-slate-500 whitespace-nowrap">
+                        当前匹配 <strong id="filtered-count-desktop" class="text-slate-800">0</strong> 条
+                    </div>
+                    <button id="open-recycle-btn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-slate-600 text-xs font-semibold transition cursor-pointer flex-shrink-0">
+                        <i class="fa-solid fa-trash-arrow-up text-xs"></i>
+                        <span>回收站</span>
+                        <span id="recycle-count-badge" class="min-w-[18px] h-[18px] px-1 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold inline-flex items-center justify-center tabular-nums">0</span>
+                    </button>
                 </div>
             </div>
 
@@ -245,7 +259,7 @@
                         <span class="inline-block w-1.5 h-1.5 rounded-full bg-rose-500 mr-1 align-middle"></span>异常件 <span class="chip-count ml-0.5 opacity-75">0</span>
                     </button>
                 </div>
-                <span class="md:hidden text-[11px] text-slate-400 shrink-0">
+                <span class="hidden text-[11px] text-slate-400 shrink-0">
                     共 <strong id="filtered-count-mobile" class="text-slate-700">0</strong> 条
                 </span>
             </div>
@@ -262,7 +276,23 @@
                 <p class="text-xs text-slate-400 mt-1">首次连接 Firebase 云端数据库</p>
             </div>
         </section>
+
+        <!-- 大库容分页加载控制栏 -->
+        <div id="pagination-bar" class="hidden pt-1 pb-2 flex flex-col items-center justify-center gap-2">
+            <button id="load-more-btn" type="button"
+                class="hidden inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 border border-slate-200 shadow-soft text-sm font-semibold transition cursor-pointer">
+                <i class="fa-solid fa-angles-down text-blue-600 text-xs"></i>
+                <span id="load-more-text">加载更多</span>
+            </button>
+            <p id="pagination-hint" class="text-xs text-slate-400 tabular-nums"></p>
+        </div>
     </main>
+
+    <!-- 一键回到顶部悬浮按钮 -->
+    <button id="back-to-top-btn" type="button" aria-label="回到顶部" title="回到顶部"
+        class="fixed bottom-20 right-5 sm:bottom-6 sm:right-6 z-20 w-11 h-11 rounded-full bg-slate-900/90 hover:bg-slate-800 active:scale-95 text-white shadow-lg border border-slate-700/60 flex items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer">
+        <i class="fa-solid fa-arrow-up text-sm"></i>
+    </button>
 
     <!-- 移动端右下角浮动快捷拍照按钮 (FAB) -->
     <button id="mobile-fab-btn" type="button" aria-label="拍照录入商品"
@@ -476,34 +506,40 @@
                     </div>
                 </form>
 
-                <!-- 弹窗底部固定操作栏 -->
-                <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/90 flex items-center gap-3 flex-shrink-0 pb-safe">
+                <!-- 弹窗底部固定操作栏（支持保存并关闭 / 保存并继续拍下一件） -->
+                <div class="px-4 sm:px-5 py-3.5 border-t border-slate-100 bg-slate-50/90 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 flex-shrink-0 pb-safe">
                     <button id="cancel-product-modal-btn" type="button"
-                        class="flex-1 sm:flex-none sm:px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold transition cursor-pointer">
+                        class="px-3.5 sm:px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
                         取消
                     </button>
+                    <button id="submit-continue-btn" type="button"
+                        class="flex-1 py-2.5 px-3 sm:px-4 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-60 disabled:cursor-not-allowed text-indigo-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                        <i class="fa-solid fa-camera-rotate text-xs"></i>
+                        <span id="submit-continue-text" class="hidden sm:inline">保存并继续拍下一件</span>
+                        <span id="submit-continue-text-mobile" class="sm:hidden">保存并连拍</span>
+                    </button>
                     <button id="submit-product-btn" type="submit" form="product-form"
-                        class="flex-[2] sm:flex-1 py-2.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition cursor-pointer">
-                        <i class="fa-solid fa-cloud-arrow-up"></i>
-                        <span id="submit-btn-text">保存并实时同步</span>
+                        class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-md shadow-blue-600/20 flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                        <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
+                        <span id="submit-btn-text">保存并关闭</span>
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ==================== 删除二次确认弹窗 ==================== -->
-    <div id="delete-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <!-- ==================== 删除 / 永久删除二次确认弹窗 ==================== -->
+    <div id="delete-modal" class="fixed inset-0 z-[55] hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
         <div id="delete-modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
         <div class="fixed inset-0 z-10 flex items-center justify-center p-4">
             <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-4">
                 <div class="flex items-start gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0">
-                        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                    <div id="delete-modal-icon-box" class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
+                        <i id="delete-modal-icon" class="fa-solid fa-trash-arrow-up text-lg"></i>
                     </div>
                     <div class="min-w-0">
-                        <h3 id="delete-modal-title" class="text-base font-bold text-slate-900">确认删除该商品记录？</h3>
-                        <p class="text-xs text-slate-500 mt-1">删除后所有团队成员页面将同步移除此条记录，且无法撤销。</p>
+                        <h3 id="delete-modal-title" class="text-base font-bold text-slate-900">移入回收站？</h3>
+                        <p id="delete-modal-desc" class="text-xs text-slate-500 mt-1">该记录将从主看板隐藏并移入回收站，随时可一键恢复。</p>
                     </div>
                 </div>
 
@@ -626,8 +662,158 @@
         </button>
     </div>
 
+    <!-- ==================== 回收站管理弹窗 ==================== -->
+    <div id="recycle-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="recycle-modal-title">
+        <div id="recycle-modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+        <div class="fixed inset-0 z-10 flex items-end sm:items-center justify-center sm:p-4 pointer-events-none">
+            <div class="pointer-events-auto w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[88vh] flex flex-col overflow-hidden">
+                <!-- 头部 -->
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                            <i class="fa-solid fa-trash-arrow-up text-sm"></i>
+                        </div>
+                        <div>
+                            <h3 id="recycle-modal-title" class="text-base font-bold text-slate-900">
+                                回收站 <span id="recycle-modal-count" class="text-xs font-semibold text-slate-400 ml-1">(0)</span>
+                            </h3>
+                            <p class="text-[11px] text-slate-400">误删的商品可随时一键恢复，彻底删除后将不可找回</p>
+                        </div>
+                    </div>
+                    <button id="close-recycle-btn" type="button" aria-label="关闭回收站"
+                        class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- 回收站列表区 -->
+                <div id="recycle-list" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/70">
+                    <!-- 动态渲染 -->
+                </div>
+
+                <!-- 底部 -->
+                <div class="px-5 py-3 border-t border-slate-100 bg-white flex items-center justify-between flex-shrink-0 pb-safe">
+                    <span class="text-xs text-slate-400">已删除商品不计入主看板统计与报表导出</span>
+                    <button id="done-recycle-btn" type="button"
+                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">
+                        关闭
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 团队安全设置弹窗（修改口令 / 锁定退出） ==================== -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+        <div id="settings-modal-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+        <div class="fixed inset-0 z-10 flex items-center justify-center p-4 pointer-events-none">
+            <div class="pointer-events-auto w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                <!-- 头部 -->
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+                            <i class="fa-solid fa-shield-halved text-sm"></i>
+                        </div>
+                        <div>
+                            <h3 id="settings-modal-title" class="text-base font-bold text-slate-900">团队访问安全设置</h3>
+                            <p class="text-[11px] text-slate-400">云端实时同步访问口令，防止链接外泄</p>
+                        </div>
+                    </div>
+                    <button id="close-settings-btn" type="button" aria-label="关闭设置"
+                        class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- 修改口令表单 -->
+                <form id="pin-change-form" class="p-5 space-y-3.5">
+                    <div>
+                        <label for="current-pin-input" class="block text-xs font-semibold text-slate-700 mb-1.5">当前团队口令</label>
+                        <input id="current-pin-input" type="password" autocomplete="off" required maxlength="20"
+                            placeholder="请输入当前口令（初始默认 8888）"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                    </div>
+                    <div>
+                        <label for="new-pin-input" class="block text-xs font-semibold text-slate-700 mb-1.5">新团队口令 <span class="text-slate-400 font-normal">(4~20位数字或字母)</span></label>
+                        <input id="new-pin-input" type="password" autocomplete="new-password" required minlength="4" maxlength="20"
+                            placeholder="请输入新口令"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                    </div>
+                    <div>
+                        <label for="confirm-pin-input" class="block text-xs font-semibold text-slate-700 mb-1.5">确认新口令</label>
+                        <input id="confirm-pin-input" type="password" autocomplete="new-password" required minlength="4" maxlength="20"
+                            placeholder="请再次输入新口令"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                    </div>
+
+                    <button id="save-pin-btn" type="submit"
+                        class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                        <i class="fa-solid fa-key text-xs"></i>
+                        <span>保存新口令并全员生效</span>
+                    </button>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        修改后将实时同步至云端 <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-600">/settings/accessPin</code>，其他已登录设备需输入新口令重新验证。
+                    </p>
+                </form>
+
+                <!-- 锁定退出区 -->
+                <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+                    <span class="text-xs text-slate-500">离开共用电脑或交接班时建议锁定</span>
+                    <button id="lock-now-btn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition cursor-pointer flex-shrink-0">
+                        <i class="fa-solid fa-lock text-xs"></i>
+                        <span>锁定退出</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 团队访问口令锁屏拦截层 ==================== -->
+    <div id="lock-screen" class="fixed inset-0 z-[70] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="lock-screen-title">
+        <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-6 sm:p-7 space-y-5">
+            <div class="text-center space-y-2">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-blue-600/30">
+                    <i class="fa-solid fa-lock text-2xl"></i>
+                </div>
+                <h2 id="lock-screen-title" class="text-lg font-extrabold text-slate-900">RLWarehouse 团队访问验证</h2>
+                <p id="lock-screen-subtitle" class="text-xs text-slate-500">正在连接云端安全配置...</p>
+            </div>
+
+            <form id="unlock-form" class="space-y-3.5">
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-key text-sm"></i>
+                    </span>
+                    <input id="unlock-pin-input" type="password" inputmode="text" autocomplete="off" required maxlength="20"
+                        placeholder="请输入团队访问口令"
+                        class="w-full pl-10 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-base font-semibold tracking-widest text-slate-900 placeholder:tracking-normal placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white transition">
+                    <button id="toggle-unlock-pin-btn" type="button" aria-label="显示或隐藏口令"
+                        class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer">
+                        <i id="toggle-unlock-pin-icon" class="fa-regular fa-eye text-sm"></i>
+                    </button>
+                </div>
+
+                <p id="unlock-error-msg" class="hidden text-xs font-medium text-rose-600 flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span>口令不正确，请重试</span>
+                </p>
+
+                <button id="unlock-submit-btn" type="submit"
+                    class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-bold shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition cursor-pointer">
+                    <i class="fa-solid fa-unlock-keyhole"></i>
+                    <span>验证并进入工作台</span>
+                </button>
+            </form>
+
+            <p class="text-[11px] text-center text-slate-400">
+                验证通过后本机将自动记住授权，直至口令变更或手动锁定
+            </p>
+        </div>
+    </div>
+
     <!-- ==================== 全局 Toast 提示 ==================== -->
-    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 -translate-y-3 transition-all duration-300">
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[80] pointer-events-none opacity-0 -translate-y-3 transition-all duration-300">
         <div id="toast-inner" class="bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl border border-slate-700/60 flex items-center gap-2.5 text-sm font-medium max-w-[90vw]">
             <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
             <span id="toast-msg" class="truncate">操作成功</span>
@@ -676,10 +862,14 @@
 
         // Realtime Database 核心节点
         const productsRef = dbRef(db, "products");
+        const settingsPinRef = dbRef(db, "settings/accessPin");
         const connectedRef = dbRef(db, ".info/connected");
 
         // 常量配置
         const OPERATOR_STORAGE_KEY = "rlwarehouse_last_operator";
+        const VERIFIED_PIN_STORAGE_KEY = "rlwarehouse_verified_pin";
+        const DEFAULT_ACCESS_PIN = "8888";
+        const PAGE_SIZE = 30;
         const MAX_IMAGE_DIM = 1200;
         const JPEG_QUALITY = 0.75;
         const FALLBACK_MAX_BYTES = 350 * 1024;
@@ -711,10 +901,17 @@
         };
 
         // 应用状态
-        let allProducts = [];
+        let allProducts = [];      // 有效商品（未软删除）
+        let deletedProducts = [];  // 回收站商品（isDeleted === true）
         let activeStatusFilter = "ALL";
         let searchKeyword = "";
+        let visibleLimit = PAGE_SIZE;
         let isInitialLoaded = false;
+
+        // 团队访问口令锁状态
+        let activeAccessPin = DEFAULT_ACCESS_PIN;
+        let isAppUnlocked = false;
+        let hasCloudPinResolved = false;
 
         // 表单图片暂存状态
         let pendingCompressedBlob = null;
@@ -723,9 +920,11 @@
         let existingStoragePath = "";     // 编辑模式下的旧图 Storage 路径
         let removedExistingImage = false; // 编辑模式下是否移除了旧图
         let isSubmitting = false;
+        let nextSubmitAction = "close";   // "close" | "continue"
 
-        // 删除确认暂存 ID
+        // 删除确认暂存状态（soft: 移入回收站 | permanent: 彻底永久删除）
         let pendingDeleteId = null;
+        let pendingDeleteMode = "soft";
 
         // ==================== DOM 引用 ====================
         const statusPing = document.getElementById("status-ping");
@@ -785,16 +984,60 @@
         const fieldRemark = document.getElementById("field-remark");
         const submitProductBtn = document.getElementById("submit-product-btn");
         const submitBtnText = document.getElementById("submit-btn-text");
+        const submitContinueBtn = document.getElementById("submit-continue-btn");
+        const submitContinueText = document.getElementById("submit-continue-text");
+        const submitContinueTextMobile = document.getElementById("submit-continue-text-mobile");
 
         // 删除弹窗
         const deleteModal = document.getElementById("delete-modal");
         const deleteModalBackdrop = document.getElementById("delete-modal-backdrop");
+        const deleteModalIconBox = document.getElementById("delete-modal-icon-box");
+        const deleteModalIcon = document.getElementById("delete-modal-icon");
+        const deleteModalTitle = document.getElementById("delete-modal-title");
+        const deleteModalDesc = document.getElementById("delete-modal-desc");
         const deletePreviewImg = document.getElementById("delete-preview-img");
         const deletePreviewPlaceholder = document.getElementById("delete-preview-placeholder");
         const deletePreviewName = document.getElementById("delete-preview-name");
         const deletePreviewMeta = document.getElementById("delete-preview-meta");
         const cancelDeleteBtn = document.getElementById("cancel-delete-btn");
         const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
+
+        // 分页与回顶
+        const paginationBar = document.getElementById("pagination-bar");
+        const loadMoreBtn = document.getElementById("load-more-btn");
+        const loadMoreText = document.getElementById("load-more-text");
+        const paginationHint = document.getElementById("pagination-hint");
+        const backToTopBtn = document.getElementById("back-to-top-btn");
+
+        // 回收站弹窗
+        const openRecycleBtn = document.getElementById("open-recycle-btn");
+        const recycleCountBadge = document.getElementById("recycle-count-badge");
+        const recycleModal = document.getElementById("recycle-modal");
+        const recycleModalBackdrop = document.getElementById("recycle-modal-backdrop");
+        const recycleModalCount = document.getElementById("recycle-modal-count");
+        const recycleListEl = document.getElementById("recycle-list");
+        const closeRecycleBtn = document.getElementById("close-recycle-btn");
+        const doneRecycleBtn = document.getElementById("done-recycle-btn");
+
+        // 安全设置与口令锁屏
+        const openSettingsBtn = document.getElementById("open-settings-btn");
+        const settingsModal = document.getElementById("settings-modal");
+        const settingsModalBackdrop = document.getElementById("settings-modal-backdrop");
+        const closeSettingsBtn = document.getElementById("close-settings-btn");
+        const pinChangeForm = document.getElementById("pin-change-form");
+        const currentPinInput = document.getElementById("current-pin-input");
+        const newPinInput = document.getElementById("new-pin-input");
+        const confirmPinInput = document.getElementById("confirm-pin-input");
+        const savePinBtn = document.getElementById("save-pin-btn");
+        const lockNowBtn = document.getElementById("lock-now-btn");
+
+        const lockScreen = document.getElementById("lock-screen");
+        const lockScreenSubtitle = document.getElementById("lock-screen-subtitle");
+        const unlockForm = document.getElementById("unlock-form");
+        const unlockPinInput = document.getElementById("unlock-pin-input");
+        const toggleUnlockPinBtn = document.getElementById("toggle-unlock-pin-btn");
+        const toggleUnlockPinIcon = document.getElementById("toggle-unlock-pin-icon");
+        const unlockErrorMsg = document.getElementById("unlock-error-msg");
 
         // 大图预览 Lightbox
         const lightboxModal = document.getElementById("lightbox-modal");
@@ -1164,8 +1407,33 @@
             uploadProgressPct.textContent = "0%";
         }
 
+        // 连续连拍重置：清空照片、名称、SKU、备注、重置数量为1，保留库位/批次、状态与操作人
+        function resetForNextCapture() {
+            revokeLocalPreview();
+            pendingCompressedBlob = null;
+            existingImageUrl = "";
+            existingStoragePath = "";
+            removedExistingImage = false;
+            editProductIdInput.value = "";
+
+            fieldName.value = "";
+            fieldSku.value = "";
+            fieldQty.value = "1";
+            fieldRemark.value = "";
+
+            photoPreviewImg.src = "";
+            photoPreviewBox.classList.add("hidden");
+            photoDropzone.classList.remove("hidden");
+            compressInfoEl.classList.add("hidden");
+            uploadProgressWrap.classList.add("hidden");
+            uploadProgressBar.style.width = "0%";
+            uploadProgressPct.textContent = "0%";
+            productForm.scrollTop = 0;
+        }
+
         function openProductModal(editItem = null) {
             resetFormState();
+            nextSubmitAction = "close";
 
             if (editItem) {
                 editProductIdInput.value = editItem.id;
@@ -1173,6 +1441,7 @@
                 modalSubtitle.textContent = "修改后将立即同步到所有在线设备";
                 modalTitleIcon.className = "fa-solid fa-pen-to-square text-sm";
                 submitBtnText.textContent = "保存修改并同步";
+                submitContinueBtn.classList.add("hidden");
 
                 fieldName.value = editItem.name || "";
                 fieldSku.value = editItem.sku || "";
@@ -1192,9 +1461,10 @@
                 }
             } else {
                 modalTitle.textContent = "拍照 / 录入商品";
-                modalSubtitle.textContent = "照片将自动压缩后实时同步至团队";
+                modalSubtitle.textContent = "支持单件保存或连拍模式连续上架";
                 modalTitleIcon.className = "fa-solid fa-camera-retro text-sm";
-                submitBtnText.textContent = "保存并实时同步";
+                submitBtnText.textContent = "保存并关闭";
+                submitContinueBtn.classList.remove("hidden");
             }
 
             productModal.classList.remove("hidden");
@@ -1208,6 +1478,17 @@
             });
         }
 
+        function syncBodyScrollLock() {
+            const anyOpen = !isAppUnlocked ||
+                !productModal.classList.contains("hidden") ||
+                !deleteModal.classList.contains("hidden") ||
+                !lightboxModal.classList.contains("hidden") ||
+                !scannerModal.classList.contains("hidden") ||
+                !recycleModal.classList.contains("hidden") ||
+                !settingsModal.classList.contains("hidden");
+            lockBodyScroll(anyOpen);
+        }
+
         function closeProductModal() {
             if (isSubmitting) return;
             productModalBackdrop.classList.remove("opacity-100");
@@ -1218,9 +1499,7 @@
             setTimeout(() => {
                 productModal.classList.add("hidden");
                 revokeLocalPreview();
-                if (deleteModal.classList.contains("hidden") && lightboxModal.classList.contains("hidden")) {
-                    lockBodyScroll(false);
-                }
+                syncBodyScrollLock();
             }, 220);
         }
 
@@ -1230,10 +1509,29 @@
         cancelProductModalBtn.addEventListener("click", closeProductModal);
         productModalBackdrop.addEventListener("click", closeProductModal);
 
-        // ==================== 表单提交（新增 & 编辑） ====================
+        // 点击「保存并继续拍下一件」触发连拍提交
+        submitContinueBtn.addEventListener("click", () => {
+            if (isSubmitting) return;
+            nextSubmitAction = "continue";
+            if (typeof productForm.requestSubmit === "function") {
+                productForm.requestSubmit();
+            } else {
+                productForm.dispatchEvent(new Event("submit", { cancelable: true }));
+            }
+        });
+
+        // 点击主提交按钮默认保存并关闭
+        submitProductBtn.addEventListener("click", () => {
+            nextSubmitAction = "close";
+        });
+
+        // ==================== 表单提交（新增 / 连拍 / 编辑） ====================
         productForm.addEventListener("submit", async (e) => {
             e.preventDefault();
             if (isSubmitting) return;
+
+            const currentAction = nextSubmitAction;
+            nextSubmitAction = "close";
 
             const name = fieldName.value.trim();
             if (!name) {
@@ -1249,6 +1547,7 @@
             const operator = fieldOperator.value.trim();
             const remark = fieldRemark.value.trim();
             const editId = editProductIdInput.value.trim();
+            const isContinueMode = !editId && currentAction === "continue";
 
             // 记忆操作人姓名
             if (operator) {
@@ -1257,7 +1556,13 @@
 
             isSubmitting = true;
             submitProductBtn.disabled = true;
-            submitBtnText.textContent = pendingCompressedBlob ? "正在上传照片..." : "正在同步数据...";
+            submitContinueBtn.disabled = true;
+            if (isContinueMode) {
+                submitContinueText.textContent = pendingCompressedBlob ? "上传同步中..." : "正在保存...";
+                submitContinueTextMobile.textContent = "同步中...";
+            } else {
+                submitBtnText.textContent = pendingCompressedBlob ? "正在上传照片..." : "正在同步数据...";
+            }
 
             let finalImageUrl = removedExistingImage ? "" : existingImageUrl;
             let finalStoragePath = removedExistingImage ? "" : existingStoragePath;
@@ -1334,6 +1639,8 @@
                     }
 
                     showToast("商品信息已更新并实时同步");
+                    isSubmitting = false;
+                    closeProductModal();
                 } else {
                     const newItemRef = push(productsRef);
                     await set(newItemRef, {
@@ -1347,14 +1654,21 @@
                         imageUrl: finalImageUrl,
                         storagePath: finalStoragePath,
                         imageStorageMode: finalStorageMode,
+                        isDeleted: false,
                         createdAt: now,
                         updatedAt: now
                     });
-                    showToast("新商品已录入并实时同步");
-                }
 
-                isSubmitting = false;
-                closeProductModal();
+                    isSubmitting = false;
+                    if (isContinueMode) {
+                        resetForNextCapture();
+                        playScanBeep(1160, 0.065);
+                        showToast("已保存！已保留库位/状态/操作人，可继续拍下一件");
+                    } else {
+                        showToast("新商品已录入并实时同步");
+                        closeProductModal();
+                    }
+                }
             } catch (err) {
                 console.error("保存失败:", err);
                 let msg = "保存失败，请检查网络连接";
@@ -1365,14 +1679,35 @@
             } finally {
                 isSubmitting = false;
                 submitProductBtn.disabled = false;
-                submitBtnText.textContent = editProductIdInput.value ? "保存修改并同步" : "保存并实时同步";
+                submitContinueBtn.disabled = false;
+                submitBtnText.textContent = editProductIdInput.value ? "保存修改并同步" : "保存并关闭";
+                submitContinueText.textContent = "保存并继续拍下一件";
+                submitContinueTextMobile.textContent = "保存并连拍";
                 uploadProgressWrap.classList.add("hidden");
             }
         });
 
-        // ==================== 删除二次确认弹窗 ====================
-        function openDeleteModal(item) {
+        // ==================== 删除（移入回收站）与永久删除二次确认弹窗 ====================
+        function openDeleteModal(item, mode = "soft") {
             pendingDeleteId = item.id;
+            pendingDeleteMode = mode;
+
+            if (mode === "permanent") {
+                deleteModalIconBox.className = "w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0";
+                deleteModalIcon.className = "fa-solid fa-triangle-exclamation text-lg";
+                deleteModalTitle.textContent = "彻底永久删除该商品？";
+                deleteModalDesc.textContent = "永久删除后将从云端彻底清除该记录及图片，无法恢复！";
+                confirmDeleteBtn.className = "flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer";
+                confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-trash-can text-xs"></i><span>彻底删除</span>`;
+            } else {
+                deleteModalIconBox.className = "w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0";
+                deleteModalIcon.className = "fa-solid fa-trash-arrow-up text-lg";
+                deleteModalTitle.textContent = "移入回收站？";
+                deleteModalDesc.textContent = "该商品将从主看板隐藏并移入回收站，随时可一键恢复。";
+                confirmDeleteBtn.className = "flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-1.5 transition cursor-pointer";
+                confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-trash-arrow-up text-xs"></i><span>移入回收站</span>`;
+            }
+
             deletePreviewName.textContent = item.name || "未命名商品";
             const metaParts = [];
             if (item.sku) metaParts.push(`SKU: ${item.sku}`);
@@ -1392,15 +1727,13 @@
             }
 
             deleteModal.classList.remove("hidden");
-            lockBodyScroll(true);
+            syncBodyScrollLock();
         }
 
         function closeDeleteModal() {
             pendingDeleteId = null;
             deleteModal.classList.add("hidden");
-            if (productModal.classList.contains("hidden") && lightboxModal.classList.contains("hidden")) {
-                lockBodyScroll(false);
-            }
+            syncBodyScrollLock();
         }
 
         cancelDeleteBtn.addEventListener("click", closeDeleteModal);
@@ -1408,28 +1741,43 @@
 
         confirmDeleteBtn.addEventListener("click", async () => {
             if (!pendingDeleteId) return;
-            const targetItem = allProducts.find((p) => p.id === pendingDeleteId);
             const targetId = pendingDeleteId;
+            const mode = pendingDeleteMode;
+            const targetItem = mode === "permanent"
+                ? deletedProducts.find((p) => p.id === targetId)
+                : allProducts.find((p) => p.id === targetId);
 
             confirmDeleteBtn.disabled = true;
-            confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>删除中...</span>`;
+            confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>处理中...</span>`;
 
             try {
-                await remove(dbRef(db, `products/${targetId}`));
-
-                // 同步尝试删除关联的 Storage 照片文件（不阻塞主流程）
-                if (targetItem?.storagePath) {
-                    deleteObject(storageRef(storage, targetItem.storagePath)).catch(() => {});
+                if (mode === "permanent") {
+                    await remove(dbRef(db, `products/${targetId}`));
+                    if (targetItem?.storagePath) {
+                        deleteObject(storageRef(storage, targetItem.storagePath)).catch(() => {});
+                    }
+                    showToast("商品记录已彻底永久删除");
+                } else {
+                    const currentOperator = localStorage.getItem(OPERATOR_STORAGE_KEY) || "团队成员";
+                    await update(dbRef(db, `products/${targetId}`), {
+                        isDeleted: true,
+                        deletedAt: Date.now(),
+                        deletedBy: currentOperator,
+                        updatedAt: Date.now()
+                    });
+                    showToast("已移入回收站，可在回收站中随时恢复");
                 }
-
-                showToast("记录已删除并同步");
                 closeDeleteModal();
             } catch (err) {
-                console.error("删除失败:", err);
-                showToast("删除失败，请检查网络或权限", "error");
+                console.error("删除操作失败:", err);
+                showToast("操作失败，请检查网络或权限", "error");
             } finally {
                 confirmDeleteBtn.disabled = false;
-                confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-trash-can text-xs"></i><span>确认删除</span>`;
+                if (mode === "permanent") {
+                    confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-trash-can text-xs"></i><span>彻底删除</span>`;
+                } else {
+                    confirmDeleteBtn.innerHTML = `<i class="fa-solid fa-trash-arrow-up text-xs"></i><span>移入回收站</span>`;
+                }
             }
         });
 
@@ -1468,9 +1816,7 @@
         function closeLightbox() {
             lightboxModal.classList.add("hidden");
             lightboxImg.src = "";
-            if (productModal.classList.contains("hidden") && deleteModal.classList.contains("hidden")) {
-                lockBodyScroll(false);
-            }
+            syncBodyScrollLock();
         }
 
         closeLightboxBtn.addEventListener("click", closeLightbox);
@@ -1478,22 +1824,301 @@
             if (e.target === lightboxCanvas) closeLightbox();
         });
 
-        // 键盘 ESC 关闭最上层弹窗 / 浮层
+        // 键盘 ESC 关闭最上层弹窗 / 浮层（锁屏状态下禁止 ESC 绕过）
         document.addEventListener("keydown", (e) => {
             if (e.key !== "Escape") return;
+            if (!isAppUnlocked) return;
             if (!scannerModal.classList.contains("hidden")) {
                 closeScannerModal();
+            } else if (!deleteModal.classList.contains("hidden")) {
+                closeDeleteModal();
             } else if (!statusPopover.classList.contains("hidden")) {
                 closeStatusPopover();
             } else if (!exportDropdown.classList.contains("hidden")) {
                 closeExportDropdown();
             } else if (!lightboxModal.classList.contains("hidden")) {
                 closeLightbox();
-            } else if (!deleteModal.classList.contains("hidden")) {
-                closeDeleteModal();
+            } else if (!recycleModal.classList.contains("hidden")) {
+                closeRecycleModal();
+            } else if (!settingsModal.classList.contains("hidden")) {
+                closeSettingsModal();
             } else if (!productModal.classList.contains("hidden")) {
                 closeProductModal();
             }
+        });
+
+        // ==================== 团队访问口令锁与安全设置 ====================
+        function lockApp(reasonText = "请输入团队访问口令以进入库存工作台") {
+            isAppUnlocked = false;
+            lockScreenSubtitle.textContent = reasonText;
+            unlockErrorMsg.classList.add("hidden");
+            unlockPinInput.value = "";
+            lockScreen.classList.remove("hidden");
+            closeSettingsModal();
+            closeRecycleModal();
+            closeStatusPopover();
+            closeExportDropdown();
+            syncBodyScrollLock();
+            setTimeout(() => unlockPinInput.focus(), 60);
+        }
+
+        function unlockApp(showNotice = false) {
+            isAppUnlocked = true;
+            lockScreen.classList.add("hidden");
+            unlockErrorMsg.classList.add("hidden");
+            syncBodyScrollLock();
+            if (showNotice) {
+                showToast("验证通过，欢迎使用 RLWarehouse");
+            }
+        }
+
+        function syncLockState(pinChangedOnline = false) {
+            const savedPin = localStorage.getItem(VERIFIED_PIN_STORAGE_KEY);
+            if (savedPin && savedPin === activeAccessPin) {
+                unlockApp(false);
+            } else {
+                const msg = pinChangedOnline
+                    ? "团队访问口令已被管理员更新，请重新输入新口令"
+                    : "请输入团队访问口令以查看和管理实时库存";
+                lockApp(msg);
+            }
+        }
+
+        // 切换锁屏输入框明文/密文
+        toggleUnlockPinBtn.addEventListener("click", () => {
+            const isPwd = unlockPinInput.type === "password";
+            unlockPinInput.type = isPwd ? "text" : "password";
+            toggleUnlockPinIcon.className = isPwd ? "fa-regular fa-eye-slash text-sm" : "fa-regular fa-eye text-sm";
+            unlockPinInput.focus();
+        });
+
+        // 锁屏口令验证提交
+        unlockForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const inputPin = unlockPinInput.value.trim();
+            if (inputPin === activeAccessPin) {
+                localStorage.setItem(VERIFIED_PIN_STORAGE_KEY, activeAccessPin);
+                unlockApp(true);
+            } else {
+                unlockErrorMsg.classList.remove("hidden");
+                unlockPinInput.select();
+                playScanBeep(320, 0.12);
+                if (typeof navigator.vibrate === "function") navigator.vibrate([60, 40, 60]);
+            }
+        });
+
+        // 打开 / 关闭团队安全设置弹窗
+        function openSettingsModal() {
+            closeExportDropdown();
+            closeStatusPopover();
+            pinChangeForm.reset();
+            settingsModal.classList.remove("hidden");
+            syncBodyScrollLock();
+            setTimeout(() => currentPinInput.focus(), 60);
+        }
+
+        function closeSettingsModal() {
+            settingsModal.classList.add("hidden");
+            syncBodyScrollLock();
+        }
+
+        openSettingsBtn.addEventListener("click", openSettingsModal);
+        closeSettingsBtn.addEventListener("click", closeSettingsModal);
+        settingsModalBackdrop.addEventListener("click", closeSettingsModal);
+
+        // 修改团队口令并同步至 Firebase /settings/accessPin
+        pinChangeForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const curPin = currentPinInput.value.trim();
+            const newPin = newPinInput.value.trim();
+            const confirmPin = confirmPinInput.value.trim();
+
+            if (curPin !== activeAccessPin) {
+                showToast("当前团队口令不正确", "error");
+                currentPinInput.focus();
+                return;
+            }
+            if (newPin.length < 4 || newPin.length > 20) {
+                showToast("新口令长度需在 4 到 20 位之间", "warning");
+                newPinInput.focus();
+                return;
+            }
+            if (newPin !== confirmPin) {
+                showToast("两次输入的新口令不一致", "warning");
+                confirmPinInput.focus();
+                return;
+            }
+
+            savePinBtn.disabled = true;
+            savePinBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>正在同步云端口令...</span>`;
+
+            try {
+                // 先更新本机凭证，避免写入触发实时监听时把自己踢出锁屏
+                localStorage.setItem(VERIFIED_PIN_STORAGE_KEY, newPin);
+                await set(settingsPinRef, newPin);
+                activeAccessPin = newPin;
+                showToast("新团队口令已生效并同步至所有设备");
+                closeSettingsModal();
+            } catch (err) {
+                console.error("修改团队口令失败:", err);
+                // 写失败回滚本地缓存
+                localStorage.setItem(VERIFIED_PIN_STORAGE_KEY, activeAccessPin);
+                showToast("保存失败，请检查网络或 /settings 数据库写入权限", "error");
+            } finally {
+                savePinBtn.disabled = false;
+                savePinBtn.innerHTML = `<i class="fa-solid fa-key text-xs"></i><span>保存新口令并全员生效</span>`;
+            }
+        });
+
+        // 手动锁定退出
+        lockNowBtn.addEventListener("click", () => {
+            localStorage.removeItem(VERIFIED_PIN_STORAGE_KEY);
+            lockApp("您已主动锁定工作台，请重新输入团队口令");
+            showToast("工作台已安全锁定");
+        });
+
+        // ==================== 回收站管理弹窗（一键恢复 / 彻底删除） ====================
+        function updateRecycleBadge() {
+            const count = deletedProducts.length;
+            recycleCountBadge.textContent = String(count);
+            recycleModalCount.textContent = `(${count})`;
+            if (count > 0) {
+                recycleCountBadge.className = "min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums";
+            } else {
+                recycleCountBadge.className = "min-w-[18px] h-[18px] px-1 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold inline-flex items-center justify-center tabular-nums";
+            }
+        }
+
+        function renderRecycleBin() {
+            updateRecycleBadge();
+            if (deletedProducts.length === 0) {
+                recycleListEl.innerHTML = `
+                    <div class="py-14 text-center text-slate-400 bg-white rounded-2xl border border-slate-200/80">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i class="fa-regular fa-face-smile text-xl"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-600">回收站空空如也</p>
+                        <p class="text-xs text-slate-400 mt-1">被删除的商品记录会暂存在这里，防止误删</p>
+                    </div>
+                `;
+                return;
+            }
+
+            recycleListEl.innerHTML = deletedProducts.map((item) => {
+                const safeId = escapeHtml(item.id);
+                const safeName = escapeHtml(item.name || "未命名商品");
+                const safeSku = escapeHtml(item.sku || "");
+                const safeLocation = escapeHtml(item.location || "");
+                const safeDeletedBy = escapeHtml(item.deletedBy || item.operator || "团队成员");
+                const deletedTime = formatDateTime(item.deletedAt || item.updatedAt || item.createdAt);
+                const qty = Number.isFinite(Number(item.qty)) ? Number(item.qty) : 0;
+                const imgSrc = item.imageUrl || item.image || "";
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-soft flex flex-col sm:flex-row sm:items-center gap-3">
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            ${imgSrc ? `
+                                <img src="${escapeHtml(imgSrc)}" alt="${safeName}" loading="lazy"
+                                    class="w-14 h-14 rounded-xl object-cover bg-slate-100 border border-slate-200 flex-shrink-0">
+                            ` : `
+                                <div class="w-14 h-14 rounded-xl bg-slate-100 border border-dashed border-slate-200 text-slate-400 flex items-center justify-center flex-shrink-0">
+                                    <i class="fa-regular fa-image"></i>
+                                </div>
+                            `}
+                            <div class="min-w-0 flex-1">
+                                <h4 class="text-sm font-bold text-slate-900 truncate" title="${safeName}">${safeName}</h4>
+                                <div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500">
+                                    ${safeSku ? `<span class="font-mono text-[11px] bg-slate-100 px-1.5 py-0.5 rounded">${safeSku}</span>` : ""}
+                                    <span>数量: <strong class="text-slate-800">${qty}</strong></span>
+                                    ${safeLocation ? `<span>库位: ${safeLocation}</span>` : ""}
+                                </div>
+                                <p class="mt-1 text-[11px] text-slate-400 truncate">
+                                    <i class="fa-regular fa-clock mr-1"></i>删除于 ${deletedTime} · 操作人：${safeDeletedBy}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 flex-shrink-0">
+                            <button type="button" data-recycle-action="restore" data-id="${safeId}"
+                                class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-rotate-left text-[11px]"></i>
+                                <span>一键恢复</span>
+                            </button>
+                            <button type="button" data-recycle-action="purge" data-id="${safeId}"
+                                class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-trash-can text-[11px]"></i>
+                                <span>永久删除</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function openRecycleModal() {
+            closeExportDropdown();
+            closeStatusPopover();
+            renderRecycleBin();
+            recycleModal.classList.remove("hidden");
+            syncBodyScrollLock();
+        }
+
+        function closeRecycleModal() {
+            recycleModal.classList.add("hidden");
+            syncBodyScrollLock();
+        }
+
+        openRecycleBtn.addEventListener("click", openRecycleModal);
+        closeRecycleBtn.addEventListener("click", closeRecycleModal);
+        doneRecycleBtn.addEventListener("click", closeRecycleModal);
+        recycleModalBackdrop.addEventListener("click", closeRecycleModal);
+
+        recycleListEl.addEventListener("click", async (e) => {
+            const btn = e.target.closest("[data-recycle-action]");
+            if (!btn) return;
+            const action = btn.dataset.recycleAction;
+            const id = btn.dataset.id;
+            const item = deletedProducts.find((p) => p.id === id);
+            if (!item) return;
+
+            if (action === "restore") {
+                btn.disabled = true;
+                try {
+                    await update(dbRef(db, `products/${id}`), {
+                        isDeleted: false,
+                        deletedAt: null,
+                        deletedBy: null,
+                        updatedAt: Date.now()
+                    });
+                    showToast(`已恢复「${item.name || "商品"}」至主看板`);
+                } catch (err) {
+                    console.error("恢复商品失败:", err);
+                    showToast("恢复失败，请检查网络或权限", "error");
+                } finally {
+                    btn.disabled = false;
+                }
+            } else if (action === "purge") {
+                openDeleteModal(item, "permanent");
+            }
+        });
+
+        // ==================== 分页加载更多与一键回到顶部 ====================
+        loadMoreBtn.addEventListener("click", () => {
+            visibleLimit += PAGE_SIZE;
+            renderProductList();
+        });
+
+        window.addEventListener("scroll", () => {
+            const shouldShow = window.scrollY > 360;
+            backToTopBtn.classList.toggle("opacity-0", !shouldShow);
+            backToTopBtn.classList.toggle("pointer-events-none", !shouldShow);
+            backToTopBtn.classList.toggle("translate-y-3", !shouldShow);
+            backToTopBtn.classList.toggle("opacity-100", shouldShow);
+            backToTopBtn.classList.toggle("translate-y-0", shouldShow);
+        }, { passive: true });
+
+        backToTopBtn.addEventListener("click", () => {
+            window.scrollTo({ top: 0, behavior: "smooth" });
         });
 
         // ==================== Web Audio 提示音与震动反馈 ====================
@@ -1671,9 +2296,7 @@
             isScannerStarting = false;
             hasHandledScanResult = false;
             scannerModal.classList.add("hidden");
-            if (productModal.classList.contains("hidden") && deleteModal.classList.contains("hidden") && lightboxModal.classList.contains("hidden")) {
-                lockBodyScroll(false);
-            }
+            syncBodyScrollLock();
         }
 
         async function openScannerModal() {
@@ -2019,6 +2642,7 @@
             if (!isInitialLoaded) return;
 
             if (list.length === 0) {
+                paginationBar.classList.add("hidden");
                 const hasFilter = Boolean(searchKeyword || activeStatusFilter !== "ALL");
                 productListEl.innerHTML = `
                     <div class="col-span-full py-14 px-4 text-center bg-white rounded-2xl border border-slate-200/80 shadow-soft">
@@ -2042,7 +2666,21 @@
                 return;
             }
 
-            productListEl.innerHTML = list.map((item) => {
+            // 分页切片渲染，确保破百/上千条大库容下手机端依然顺滑
+            const displayedList = list.slice(0, visibleLimit);
+            const hasMore = list.length > displayedList.length;
+
+            paginationBar.classList.remove("hidden");
+            if (hasMore) {
+                loadMoreBtn.classList.remove("hidden");
+                loadMoreText.textContent = `加载更多（已显示 ${displayedList.length} / ${list.length} 条）`;
+                paginationHint.textContent = `每次加载 ${PAGE_SIZE} 条，统计卡片已汇总全部有效库存`;
+            } else {
+                loadMoreBtn.classList.add("hidden");
+                paginationHint.textContent = `已加载全部 ${list.length} 条记录`;
+            }
+
+            productListEl.innerHTML = displayedList.map((item) => {
                 const safeId = escapeHtml(item.id);
                 const safeName = escapeHtml(item.name || "未命名商品");
                 const safeSku = escapeHtml(item.sku || "");
@@ -2176,6 +2814,7 @@
                 searchKeyword = "";
                 searchInput.value = "";
                 clearSearchBtn.classList.add("hidden");
+                visibleLimit = PAGE_SIZE;
                 setActiveStatusChip("ALL");
                 renderProductList();
                 return;
@@ -2190,7 +2829,7 @@
             } else if (action === "edit") {
                 openProductModal(item);
             } else if (action === "delete") {
-                openDeleteModal(item);
+                openDeleteModal(item, "soft");
             } else if (action === "status-menu") {
                 e.stopPropagation();
                 openStatusPopover(item, actionBtn);
@@ -2217,12 +2856,14 @@
         statusFilterBar.addEventListener("click", (e) => {
             const chip = e.target.closest(".filter-chip");
             if (!chip) return;
+            visibleLimit = PAGE_SIZE;
             setActiveStatusChip(chip.dataset.status);
             renderProductList();
         });
 
         searchInput.addEventListener("input", (e) => {
             searchKeyword = e.target.value.trim();
+            visibleLimit = PAGE_SIZE;
             clearSearchBtn.classList.toggle("hidden", !searchKeyword);
             renderProductList();
         });
@@ -2230,6 +2871,7 @@
         clearSearchBtn.addEventListener("click", () => {
             searchKeyword = "";
             searchInput.value = "";
+            visibleLimit = PAGE_SIZE;
             clearSearchBtn.classList.add("hidden");
             searchInput.focus();
             renderProductList();
@@ -2250,32 +2892,60 @@
             setConnectionUI("offline", "网络已断开 · 等待恢复");
         });
 
-        // 2. 监听 /products 节点实时变更
+        // 2. 监听云端团队访问口令 /settings/accessPin（未设置或无权读取时自动回退默认 8888）
+        onValue(
+            settingsPinRef,
+            (snapshot) => {
+                const rawPin = snapshot.val();
+                const nextPin = (rawPin !== null && rawPin !== undefined && String(rawPin).trim() !== "")
+                    ? String(rawPin).trim()
+                    : DEFAULT_ACCESS_PIN;
+                const pinChangedOnline = hasCloudPinResolved && nextPin !== activeAccessPin;
+                activeAccessPin = nextPin;
+                hasCloudPinResolved = true;
+                syncLockState(pinChangedOnline);
+            },
+            (error) => {
+                console.warn("[RLWarehouse] 读取 /settings/accessPin 失败，已回退默认口令:", error);
+                activeAccessPin = DEFAULT_ACCESS_PIN;
+                hasCloudPinResolved = true;
+                syncLockState(false);
+            }
+        );
+
+        // 3. 监听 /products 节点实时变更（自动拆分主看板有效商品与回收站软删除商品）
         onValue(
             productsRef,
             (snapshot) => {
                 isInitialLoaded = true;
                 const data = snapshot.val();
-                const parsed = [];
+                const activeList = [];
+                const trashList = [];
 
                 if (data && typeof data === "object") {
                     Object.keys(data).forEach((key) => {
                         const row = data[key];
                         if (row && typeof row === "object") {
-                            parsed.push({
-                                id: key,
-                                ...row
-                            });
+                            const record = { id: key, ...row };
+                            if (record.isDeleted === true) {
+                                trashList.push(record);
+                            } else {
+                                activeList.push(record);
+                            }
                         }
                     });
                 }
 
-                // 按创建时间倒序排列
-                parsed.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-                allProducts = parsed;
+                // 主看板按创建时间倒序；回收站按删除时间倒序
+                activeList.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+                trashList.sort((a, b) => (Number(b.deletedAt || b.updatedAt || b.createdAt) || 0) - (Number(a.deletedAt || a.updatedAt || a.createdAt) || 0));
+
+                allProducts = activeList;
+                deletedProducts = trashList;
 
                 updateStatsAndChipCounts();
                 renderProductList();
+                renderRecycleBin();
             },
             (error) => {
                 console.error("监听 /products 失败:", error);

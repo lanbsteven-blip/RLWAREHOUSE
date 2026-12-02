@@ -3,7 +3,11 @@
     "products": {
       ".read": true,
       ".write": true,
-      ".indexOn": ["createdAt", "status"]
+      ".indexOn": ["createdAt", "status", "isDeleted"]
+    },
+    "settings": {
+      ".read": true,
+      ".write": true
     }
   }
 }
