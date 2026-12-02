@@ -172,17 +172,23 @@
             </div>
         </div>
 
-        <!-- 次级主导航 Tab（彻底移除退货质检，聚焦全部商品与待入库管理） -->
+        <!-- 次级主导航 Tab（三栏：全部商品 | 现有库存 | 待入库管理） -->
         <div class="bg-slate-900/90 border-t border-slate-800/80">
-            <div class="max-w-7xl mx-auto px-3 sm:px-6 flex items-center gap-1 sm:gap-2">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
                 <button id="nav-tab-products" type="button" data-main-tab="products"
-                    class="main-nav-tab relative py-2.5 px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-white border-b-2 border-blue-500 inline-flex items-center gap-2 transition cursor-pointer">
+                    class="main-nav-tab shrink-0 relative py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-bold text-white border-b-2 border-blue-500 inline-flex items-center gap-1.5 sm:gap-2 transition cursor-pointer">
                     <i class="fa-solid fa-boxes-stacked text-blue-400"></i>
                     <span>全部商品</span>
                     <span id="nav-products-badge" class="px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-[11px] font-bold tabular-nums">0</span>
                 </button>
+                <button id="nav-tab-instock" type="button" data-main-tab="instock"
+                    class="main-nav-tab shrink-0 relative py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent inline-flex items-center gap-1.5 sm:gap-2 transition cursor-pointer">
+                    <i class="fa-solid fa-warehouse text-emerald-400"></i>
+                    <span>现有库存</span>
+                    <span id="nav-instock-badge" class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold tabular-nums">0</span>
+                </button>
                 <button id="nav-tab-inbound" type="button" data-main-tab="inbound"
-                    class="main-nav-tab relative py-2.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent inline-flex items-center gap-2 transition cursor-pointer">
+                    class="main-nav-tab shrink-0 relative py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent inline-flex items-center gap-1.5 sm:gap-2 transition cursor-pointer">
                     <i class="fa-solid fa-truck-ramp-box text-amber-400"></i>
                     <span>待入库管理</span>
                     <span id="nav-inbound-badge" class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-bold tabular-nums">0</span>
@@ -335,7 +341,89 @@
         </div>
     </main>
 
-    <!-- ==================== 视图二：待入库管理 (/inbound_batches) ==================== -->
+    <!-- ==================== 视图二：现有库存（仅展示 airStock > 0 或 seaStock > 0） ==================== -->
+    <main id="view-instock" class="hidden max-w-7xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-6 flex-1 space-y-4 sm:space-y-5 pb-24 sm:pb-10">
+
+        <!-- 现有库存汇总统计 -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-soft flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">有货 SKU 数</p>
+                    <p id="instock-stat-skus" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">0</p>
+                </div>
+                <div class="hidden sm:flex w-10 h-10 rounded-xl bg-blue-50 text-blue-600 items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-warehouse text-base"></i>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-soft flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">✈️ 空运总件数</p>
+                    <p id="instock-stat-air" class="text-xl sm:text-2xl font-extrabold text-sky-600 mt-1 tabular-nums">0</p>
+                </div>
+                <div class="hidden sm:flex w-10 h-10 rounded-xl bg-sky-50 text-sky-600 items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-plane text-base"></i>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-soft flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">🚢 海运总件数</p>
+                    <p id="instock-stat-sea" class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1 tabular-nums">0</p>
+                </div>
+                <div class="hidden sm:flex w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-ship text-base"></i>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-soft flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">总库存件数</p>
+                    <p id="instock-stat-total" class="text-xl sm:text-2xl font-extrabold text-indigo-600 mt-1 tabular-nums">0</p>
+                </div>
+                <div class="hidden sm:flex w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-cubes-stacked text-base"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- 现有库存搜索与子筛选 -->
+        <section class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-soft space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <div class="relative flex-1">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+                    </span>
+                    <input id="instock-search-input" type="text" autocomplete="off"
+                        placeholder="在现有库存中搜索商品名、SKU、库位、包装英文关键词..."
+                        class="w-full h-[42px] pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 focus:bg-white transition">
+                </div>
+                <span class="text-xs text-slate-500 whitespace-nowrap">
+                    当前展示 <strong id="instock-filtered-count" class="text-slate-800">0</strong> 件有货 SKU
+                </span>
+            </div>
+
+            <div id="instock-channel-bar" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5">
+                <button type="button" data-instock-mode="ALL" class="instock-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer">
+                    全部有货 <span class="instock-cnt ml-0.5 opacity-80">0</span>
+                </button>
+                <button type="button" data-instock-mode="AIR_ONLY" class="instock-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700 transition cursor-pointer">
+                    ✈️ 仅空运有货 <span class="instock-cnt ml-0.5 opacity-75">0</span>
+                </button>
+                <button type="button" data-instock-mode="SEA_ONLY" class="instock-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer">
+                    🚢 仅海运有货 <span class="instock-cnt ml-0.5 opacity-75">0</span>
+                </button>
+                <button type="button" data-instock-mode="BOTH" class="instock-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 transition cursor-pointer">
+                    ✈️🚢 双渠道有货 <span class="instock-cnt ml-0.5 opacity-75">0</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- 现有库存商品卡片网格（只读库存 + 校准留痕） -->
+        <section id="instock-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5"></section>
+    </main>
+
+    <!-- ==================== 视图三：待入库管理 (/inbound_batches) ==================== -->
     <main id="view-inbound" class="hidden max-w-7xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-6 flex-1 space-y-4 sm:space-y-5 pb-24 sm:pb-10">
 
         <!-- 待入库概览统计 -->
@@ -1358,8 +1446,8 @@ service firebase.storage {
         </div>
     </div>
 
-    <!-- ==================== 全屏多角度图库预览 (Lightbox Gallery) ==================== -->
-    <div id="lightbox-modal" class="fixed inset-0 z-50 hidden bg-slate-950/95 backdrop-blur-sm flex flex-col pt-safe" role="dialog" aria-modal="true" aria-label="商品多图预览画廊">
+    <!-- ==================== 全屏多角度图库预览 (Lightbox Gallery · z-[65] 置顶于业务弹窗之上) ==================== -->
+    <div id="lightbox-modal" class="fixed inset-0 z-[65] hidden bg-slate-950/95 backdrop-blur-sm flex flex-col pt-safe" role="dialog" aria-modal="true" aria-label="商品多图预览画廊">
         <div class="flex items-center justify-between px-4 py-3 text-white flex-shrink-0 border-b border-white/10">
             <div class="min-w-0 pr-3">
                 <div class="flex items-center gap-2">
@@ -1370,6 +1458,10 @@ service firebase.storage {
                 <p id="lightbox-meta" class="text-xs text-slate-400 truncate mt-0.5"></p>
             </div>
             <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="lightbox-zoom-btn" type="button" aria-label="放大或还原" title="放大 / 还原（双击图片亦可缩放）"
+                    class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer">
+                    <i id="lightbox-zoom-icon" class="fa-solid fa-magnifying-glass-plus text-sm"></i>
+                </button>
                 <a id="lightbox-open-raw" href="#" target="_blank" rel="noopener noreferrer"
                     class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition" title="新窗口打开原图">
                     <i class="fa-solid fa-arrow-up-right-from-square text-sm"></i>
@@ -1381,14 +1473,14 @@ service firebase.storage {
             </div>
         </div>
 
-        <div id="lightbox-canvas" class="relative flex-1 flex items-center justify-center p-3 sm:p-6 overflow-hidden select-none">
+        <div id="lightbox-canvas" class="relative flex-1 flex items-center justify-center p-3 sm:p-6 overflow-auto select-none">
             <button id="lightbox-prev-btn" type="button" aria-label="上一张"
-                class="hidden absolute left-2 sm:left-5 z-10 w-11 h-11 rounded-full bg-slate-900/75 hover:bg-slate-800 text-white border border-white/15 flex items-center justify-center shadow-lg transition cursor-pointer">
+                class="hidden fixed left-2 sm:left-5 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-slate-900/75 hover:bg-slate-800 text-white border border-white/15 flex items-center justify-center shadow-lg transition cursor-pointer">
                 <i class="fa-solid fa-chevron-left"></i>
             </button>
-            <img id="lightbox-img" src="" alt="大图预览" class="max-h-full max-w-full object-contain rounded-xl shadow-2xl select-none">
+            <img id="lightbox-img" src="" alt="大图预览" class="max-h-full max-w-full object-contain rounded-xl shadow-2xl select-none transition-transform duration-200 cursor-zoom-in">
             <button id="lightbox-next-btn" type="button" aria-label="下一张"
-                class="hidden absolute right-2 sm:right-5 z-10 w-11 h-11 rounded-full bg-slate-900/75 hover:bg-slate-800 text-white border border-white/15 flex items-center justify-center shadow-lg transition cursor-pointer">
+                class="hidden fixed right-2 sm:right-5 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-slate-900/75 hover:bg-slate-800 text-white border border-white/15 flex items-center justify-center shadow-lg transition cursor-pointer">
                 <i class="fa-solid fa-chevron-right"></i>
             </button>
         </div>
@@ -1732,7 +1824,7 @@ service firebase.storage {
         ];
 
         // ==================== 应用运行状态 ====================
-        let currentMainTab = "products";    // "products" | "inbound"
+        let currentMainTab = "products";    // "products" | "instock" | "inbound"
         let allProducts = [];
         let deletedProducts = [];
         let allInboundBatches = [];
@@ -1742,6 +1834,10 @@ service firebase.storage {
         let searchKeyword = "";
         let visibleLimit = PAGE_SIZE;
         let isInitialLoaded = false;
+
+        // 现有库存页筛选状态
+        let instockChannelFilter = "ALL";   // "ALL" | "AIR_ONLY" | "SEA_ONLY" | "BOTH"
+        let instockSearchKeyword = "";
 
         // 待入库页筛选状态
         let inboundStatusFilter = "ACTIVE"; // "ACTIVE" | "pending" | "partial" | "completed" | "ALL"
@@ -1774,6 +1870,7 @@ service firebase.storage {
         let lightboxItem = null;
         let lightboxImages = [];
         let lightboxIndex = 0;
+        let lightboxZoomed = false;
         let lightboxTouchStartX = 0;
         let lightboxTouchStartY = 0;
 
@@ -1807,11 +1904,24 @@ service firebase.storage {
         const statusText = document.getElementById("status-text");
 
         const navTabProducts = document.getElementById("nav-tab-products");
+        const navTabInstock = document.getElementById("nav-tab-instock");
         const navTabInbound = document.getElementById("nav-tab-inbound");
         const navProductsBadge = document.getElementById("nav-products-badge");
+        const navInstockBadge = document.getElementById("nav-instock-badge");
         const navInboundBadge = document.getElementById("nav-inbound-badge");
         const viewProducts = document.getElementById("view-products");
+        const viewInstock = document.getElementById("view-instock");
         const viewInbound = document.getElementById("view-inbound");
+
+        // 现有库存视图元素
+        const instockStatSkus = document.getElementById("instock-stat-skus");
+        const instockStatAir = document.getElementById("instock-stat-air");
+        const instockStatSea = document.getElementById("instock-stat-sea");
+        const instockStatTotal = document.getElementById("instock-stat-total");
+        const instockSearchInput = document.getElementById("instock-search-input");
+        const instockFilteredCount = document.getElementById("instock-filtered-count");
+        const instockChannelBar = document.getElementById("instock-channel-bar");
+        const instockListEl = document.getElementById("instock-list");
 
         const toggleCostBtn = document.getElementById("toggle-cost-btn");
         const toggleCostIcon = document.getElementById("toggle-cost-icon");
@@ -2070,6 +2180,8 @@ service firebase.storage {
         const lightboxTagBadge = document.getElementById("lightbox-tag-badge");
         const lightboxMeta = document.getElementById("lightbox-meta");
         const lightboxOpenRaw = document.getElementById("lightbox-open-raw");
+        const lightboxZoomBtn = document.getElementById("lightbox-zoom-btn");
+        const lightboxZoomIcon = document.getElementById("lightbox-zoom-icon");
         const closeLightboxBtn = document.getElementById("close-lightbox-btn");
         const lightboxPrevBtn = document.getElementById("lightbox-prev-btn");
         const lightboxNextBtn = document.getElementById("lightbox-next-btn");
@@ -2470,26 +2582,32 @@ service firebase.storage {
             fieldSku.classList.add("scan-flash");
         }
 
-        // ==================== 主视图导航切换（全部商品 / 待入库管理） ====================
+        // ==================== 主视图导航切换（三栏：全部商品 / 现有库存 / 待入库管理） ====================
         function switchMainTab(tab) {
-            currentMainTab = tab === "inbound" ? "inbound" : "products";
+            currentMainTab = (tab === "inbound" || tab === "instock") ? tab : "products";
             const isProd = currentMainTab === "products";
-            viewProducts.classList.toggle("hidden", !isProd);
-            viewInbound.classList.toggle("hidden", isProd);
+            const isInstock = currentMainTab === "instock";
+            const isInbound = currentMainTab === "inbound";
 
-            navTabProducts.className = isProd
-                ? "main-nav-tab relative py-2.5 px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-white border-b-2 border-blue-500 inline-flex items-center gap-2 transition cursor-pointer"
-                : "main-nav-tab relative py-2.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent inline-flex items-center gap-2 transition cursor-pointer";
-            navTabInbound.className = !isProd
-                ? "main-nav-tab relative py-2.5 px-3.5 sm:px-4 text-xs sm:text-sm font-bold text-white border-b-2 border-amber-500 inline-flex items-center gap-2 transition cursor-pointer"
-                : "main-nav-tab relative py-2.5 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent inline-flex items-center gap-2 transition cursor-pointer";
+            viewProducts.classList.toggle("hidden", !isProd);
+            viewInstock.classList.toggle("hidden", !isInstock);
+            viewInbound.classList.toggle("hidden", !isInbound);
+
+            const activeCls = (color) => `main-nav-tab shrink-0 relative py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-bold text-white border-b-2 ${color} inline-flex items-center gap-1.5 sm:gap-2 transition cursor-pointer`;
+            const idleCls = "main-nav-tab shrink-0 relative py-2.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent inline-flex items-center gap-1.5 sm:gap-2 transition cursor-pointer";
+
+            navTabProducts.className = isProd ? activeCls("border-blue-500") : idleCls;
+            navTabInstock.className = isInstock ? activeCls("border-emerald-500") : idleCls;
+            navTabInbound.className = isInbound ? activeCls("border-amber-500") : idleCls;
 
             closeStatusPopover();
             closeExportDropdown();
-            if (!isProd) renderInboundList();
+            if (isInstock) renderInstockList();
+            if (isInbound) renderInboundList();
         }
 
         navTabProducts.addEventListener("click", () => switchMainTab("products"));
+        navTabInstock.addEventListener("click", () => switchMainTab("instock"));
         navTabInbound.addEventListener("click", () => switchMainTab("inbound"));
 
         // ==================== 成本隐私保护开关（默认隐藏） ====================
@@ -2510,6 +2628,7 @@ service firebase.storage {
                 showToast("已隐藏内部采购成本");
             }
             renderProductList();
+            if (currentMainTab === "instock") renderInstockList();
             if (currentMainTab === "inbound") renderInboundList();
         });
 
@@ -3235,9 +3354,9 @@ service firebase.storage {
             inbSelectedMeta.textContent = `${prod.sku ? `SKU: ${prod.sku} · ` : ""}现有 空${prod.airStock}/海${prod.seaStock} · 在途 空${livePending.airPending}/海${livePending.seaPending}`;
 
             const costParts = [];
-            if (prod.airCost !== null) costParts.push(`空运参考 ${formatUsd(prod.airCost)}`);
-            if (prod.seaCost !== null) costParts.push(`海运参考 ${formatUsd(prod.seaCost)}`);
-            if (prod.catalogCost !== null) costParts.push(`目录 ${formatUsd(prod.catalogCost)}`);
+            if (prod.airCost !== null && prod.airCost > 0) costParts.push(`✈️ 空运价 ${formatUsd(prod.airCost)}`);
+            if (prod.seaCost !== null && prod.seaCost > 0) costParts.push(`🚢 海运价 ${formatUsd(prod.seaCost)}`);
+            if (costParts.length === 0 && prod.catalogCost !== null && prod.catalogCost > 0) costParts.push(`未分渠道原价 ${formatUsd(prod.catalogCost)}`);
             inbSelectedRefcost.textContent = costParts.length ? costParts.join(" · ") : "暂无历史参考价，提交后将自动记录成本";
 
             const cover = prod.images?.[0]?.url || "";
@@ -3721,7 +3840,10 @@ service firebase.storage {
                         <div>
                             <div class="flex items-start gap-3">
                                 ${cover
-                                    ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" class="w-16 h-16 rounded-xl object-cover bg-slate-100 border border-slate-200 flex-shrink-0">`
+                                    ? `<button type="button" data-lightbox-prod-id="${escapeHtml(prod?.id || "")}" title="点击放大查看多角度照片" class="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0 relative group cursor-zoom-in">
+                                        <img src="${escapeHtml(cover)}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition">
+                                        <span class="absolute bottom-1 right-1 w-5 h-5 rounded bg-slate-900/70 text-white text-[9px] flex items-center justify-center"><i class="fa-solid fa-expand"></i></span>
+                                    </button>`
                                     : `<div class="w-16 h-16 rounded-xl bg-slate-100 border border-dashed border-slate-200 text-slate-400 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>`}
 
                                 <div class="min-w-0 flex-1">
@@ -3943,102 +4065,116 @@ service firebase.storage {
                     try {
                         if (onModelStatus) onModelStatus(`正在调用 ${model}...`);
                         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                        const resp = await fetch(endpoint, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                contents: [{
-                                    parts: [
-                                        { text: VISUAL_EXTRACT_PROMPT },
-                                        { inline_data: { mime_type: "image/jpeg", data: base64Jpeg } }
-                                    ]
-                                }],
-                                generationConfig: {
-                                    temperature: 0.15,
-                                    responseMimeType: "application/json"
-                                }
-                            })
-                        });
+                        let resp;
+                        try {
+                            resp = await fetch(endpoint, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                    contents: [{
+                                        parts: [
+                                            { text: VISUAL_EXTRACT_PROMPT },
+                                            { inline_data: { mime_type: "image/jpeg", data: base64Jpeg } }
+                                        ]
+                                    }],
+                                    generationConfig: {
+                                        temperature: 0.15,
+                                        responseMimeType: "application/json"
+                                    }
+                                })
+                            });
+                        } catch (netErr) {
+                            throw new Error(`[步骤3: Gemini API 网络请求失败 - 模型 ${model} 无法连接 (${netErr?.message || "网络/代理阻断"})]`);
+                        }
 
                         if (resp.status === 404) {
-                            lastErr = new Error(`${model} 不可用 (404)`);
-                            break; // 切换下一个备用模型
+                            lastErr = new Error(`[步骤3: Gemini API 请求失败 - 模型 ${model} HTTP 404 不可用]`);
+                            break;
                         }
                         if (resp.status === 429 || resp.status === 503) {
                             const waitSec = resp.status === 429 ? 10 * attempt : 4 * attempt;
-                            lastErr = new Error(`${model} 繁忙/限流 (${resp.status})`);
+                            lastErr = new Error(`[步骤3: Gemini API 请求失败 - 模型 ${model} HTTP ${resp.status} 繁忙/限流]`);
                             if (attempt < maxAttempts) {
                                 if (onModelStatus) onModelStatus(`${model} 返回 ${resp.status}，${waitSec}s 后退避重试...`);
                                 await sleepMs(waitSec * 1000);
                                 continue;
                             }
-                            break; // 尝试备用模型
+                            break;
                         }
                         if (!resp.ok) {
                             const errBody = await resp.json().catch(() => ({}));
-                            throw new Error(errBody?.error?.message || `HTTP ${resp.status}`);
+                            const detail = errBody?.error?.message || resp.statusText || "请求异常";
+                            throw new Error(`[步骤3: Gemini API 请求失败 - 模型 ${model} HTTP ${resp.status}: ${detail}]`);
                         }
 
                         const data = await resp.json();
                         const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("\n") || "";
                         const parsed = extractJsonObjectFromText(text);
                         const vi = normalizeVisualIndex({ ...parsed, updatedAt: new Date().toISOString() });
-                        if (!vi) throw new Error("视觉特征为空");
+                        if (!vi) throw new Error("[步骤3: Gemini API 响应解析失败 - 未返回有效视觉特征]");
                         return { visualIndex: vi, model };
                     } catch (err) {
                         lastErr = err;
-                        if (/API key not valid|API_KEY_INVALID|403|401/i.test(String(err?.message || ""))) {
-                            throw err; // Key 错误直接终止
+                        if (/API key not valid|API_KEY_INVALID|HTTP 403|HTTP 401/i.test(String(err?.message || ""))) {
+                            throw err;
                         }
                         break;
                     }
                 }
             }
-            throw lastErr || new Error("所有 Gemini 视觉模型均调用失败");
+            throw lastErr || new Error("[步骤3: Gemini API 请求失败 - 所有候选视觉模型均不可用]");
         }
 
-        async function imageUrlToCompressedBase64(imgUrl, maxDim = 800, quality = 0.72) {
-            if (!imgUrl) throw new Error("商品无封面图片");
+        // 统一拉图 + 离屏 Canvas 压缩（≤1024px, JPEG 0.75）+ 同源 /api/img-proxy 自动兜底 + 分阶段报错
+        async function imageUrlToCompressedBase64(imgUrl, maxDim = 1024, quality = 0.75) {
+            if (!imgUrl) throw new Error("[步骤1: 读取商品图失败 - 该商品暂无封面图片]");
+
+            let rawBlob = null;
+
+            // [步骤 1] 读取商品图片为 Blob（支持 Base64 / CORS 直连 / Vercel 同源代理兜底）
             if (imgUrl.startsWith("data:image/")) {
-                const comma = imgUrl.indexOf(",");
-                return comma >= 0 ? imgUrl.slice(comma + 1) : imgUrl;
-            }
-            // 优先 fetch 转 Blob 压缩
-            try {
-                const resp = await fetch(imgUrl, { mode: "cors" });
-                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                const blob = await resp.blob();
-                const { blob: comp } = await compressImageFile(blob, maxDim, quality);
-                const dataUrl = await blobToDataUrl(comp);
-                return dataUrl.slice(dataUrl.indexOf(",") + 1);
-            } catch (fetchErr) {
-                // 兜底：通过 Image(crossOrigin="anonymous") 绘制 Canvas
-                return new Promise((resolve, reject) => {
-                    const img = new Image();
-                    img.crossOrigin = "anonymous";
-                    img.onload = () => {
+                try {
+                    const resp = await fetch(imgUrl);
+                    rawBlob = await resp.blob();
+                } catch (err) {
+                    throw new Error(`[步骤1: 读取本地嵌入图失败 - ${err?.message || "解码异常"}]`);
+                }
+            } else {
+                let directErrMsg = "";
+                try {
+                    const resp = await fetch(imgUrl, { mode: "cors", cache: "force-cache" });
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    rawBlob = await resp.blob();
+                } catch (directErr) {
+                    directErrMsg = directErr?.message || "CORS/网络拦截";
+                    // 仅对本项目 Firebase Storage URL 启用 Vercel 同源代理兜底
+                    const isProjectStorage = imgUrl.startsWith("https://firebasestorage.googleapis.com/v0/b/rlwarehouse.firebasestorage.app/");
+                    if (isProjectStorage) {
                         try {
-                            let { width, height } = img;
-                            if (width > maxDim || height > maxDim) {
-                                if (width >= height) { height = Math.round((height * maxDim) / width); width = maxDim; }
-                                else { width = Math.round((width * maxDim) / height); height = maxDim; }
+                            const proxyResp = await fetch(`/api/img-proxy?url=${encodeURIComponent(imgUrl)}`);
+                            if (!proxyResp.ok) {
+                                const errJson = await proxyResp.json().catch(() => ({}));
+                                throw new Error(errJson?.error || `代理 HTTP ${proxyResp.status}`);
                             }
-                            const c = document.createElement("canvas");
-                            c.width = width;
-                            c.height = height;
-                            const ctx = c.getContext("2d");
-                            ctx.fillStyle = "#ffffff";
-                            ctx.fillRect(0, 0, width, height);
-                            ctx.drawImage(img, 0, 0, width, height);
-                            const du = c.toDataURL("image/jpeg", quality);
-                            resolve(du.slice(du.indexOf(",") + 1));
-                        } catch (e) {
-                            reject(new Error("图片跨域读取受限，请确认 Storage CORS 允许前端读取"));
+                            rawBlob = await proxyResp.blob();
+                        } catch (proxyErr) {
+                            throw new Error(`[步骤1: 读取商品图失败 - CORS/网络异常（直连: ${directErrMsg}；同源代理: ${proxyErr?.message || "不可用"}）]`);
                         }
-                    };
-                    img.onerror = () => reject(fetchErr);
-                    img.src = imgUrl;
-                });
+                    } else {
+                        throw new Error(`[步骤1: 读取商品图失败 - CORS/网络异常（${directErrMsg}）]`);
+                    }
+                }
+            }
+
+            // [步骤 2] 离屏 Canvas 缩放至长边 ≤ 1024px、JPEG 质量 0.75 并转 Base64
+            try {
+                const { blob: compBlob } = await compressImageFile(rawBlob, maxDim, quality);
+                const dataUrl = await blobToDataUrl(compBlob);
+                const comma = dataUrl.indexOf(",");
+                if (comma < 0) throw new Error("Base64 编码结果为空");
+                return dataUrl.slice(comma + 1);
+            } catch (compErr) {
+                throw new Error(`[步骤2: 图片压缩转码失败 - ${compErr?.message || "Canvas 处理异常"}]`);
             }
         }
 
@@ -4159,7 +4295,7 @@ service firebase.storage {
             vsResultsSection.classList.add("hidden");
 
             try {
-                const { blob: compBlob } = await compressImageFile(fileOrBlob, 1024, 0.78);
+                const { blob: compBlob } = await compressImageFile(fileOrBlob, 1024, 0.75);
                 const dataUrl = await blobToDataUrl(compBlob);
                 const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
 
@@ -4200,19 +4336,15 @@ service firebase.storage {
                 } else {
                     vsResultsGrid.innerHTML = scored.map(({ prod, score }) => {
                         const cover = prod.images?.[0]?.url || "";
-                        const livePending = getLivePendingForProduct(prod.id, prod);
-                        const costLine = showCosts
-                            ? [
-                                prod.airCost !== null ? `空${formatUsd(prod.airCost)}` : "",
-                                prod.seaCost !== null ? `海${formatUsd(prod.seaCost)}` : "",
-                                prod.catalogCost !== null ? `目录${formatUsd(prod.catalogCost)}` : ""
-                            ].filter(Boolean).join(" · ")
-                            : "";
+                        const imgCnt = prod.images?.length || 0;
                         return `
                             <div class="rounded-2xl border border-slate-200 bg-white p-3 shadow-soft flex flex-col justify-between gap-2.5">
                                 <div class="flex gap-3">
                                     ${cover
-                                        ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" class="w-16 h-16 rounded-xl object-cover bg-slate-100 border border-slate-200 flex-shrink-0">`
+                                        ? `<button type="button" data-lightbox-prod-id="${escapeHtml(prod.id)}" title="点击放大查看多角度照片" class="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0 relative group cursor-zoom-in">
+                                            <img src="${escapeHtml(cover)}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition">
+                                            ${imgCnt > 1 ? `<span class="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-slate-900/80 text-white text-[9px] font-bold">${imgCnt}张</span>` : `<span class="absolute bottom-1 right-1 w-4 h-4 rounded bg-slate-900/70 text-white text-[8px] flex items-center justify-center"><i class="fa-solid fa-expand"></i></span>`}
+                                        </button>`
                                         : `<div class="w-16 h-16 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>`}
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-1.5 mb-1">
@@ -4224,11 +4356,7 @@ service firebase.storage {
                                     </div>
                                 </div>
 
-                                <div class="text-[11px] bg-slate-50 rounded-xl px-2.5 py-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-slate-600 tabular-nums">
-                                    <span>现有：<strong>空${prod.airStock} / 海${prod.seaStock}</strong></span>
-                                    <span>待入库：<strong class="text-amber-700">空${livePending.airPending} / 海${livePending.seaPending}</strong></span>
-                                    ${costLine ? `<span class="text-amber-800 font-semibold">${costLine}</span>` : ""}
-                                </div>
+                                ${renderAlignedStockAndPriceHtml(prod, true)}
 
                                 <div class="flex items-center gap-2">
                                     <button type="button" data-vs-action="locate" data-prod-id="${escapeHtml(prod.id)}"
@@ -4314,11 +4442,15 @@ service firebase.storage {
             try {
                 let b64 = "";
                 if (firstImg.blob) {
-                    const { blob: comp } = await compressImageFile(firstImg.blob, 800, 0.72);
-                    const du = await blobToDataUrl(comp);
-                    b64 = du.slice(du.indexOf(",") + 1);
+                    try {
+                        const { blob: comp } = await compressImageFile(firstImg.blob, 1024, 0.75);
+                        const du = await blobToDataUrl(comp);
+                        b64 = du.slice(du.indexOf(",") + 1);
+                    } catch (e) {
+                        throw new Error(`[步骤2: 图片压缩转码失败 - ${e?.message || "Canvas 异常"}]`);
+                    }
                 } else {
-                    b64 = await imageUrlToCompressedBase64(firstImg.existingUrl, 800, 0.72);
+                    b64 = await imageUrlToCompressedBase64(firstImg.existingUrl, 1024, 0.75);
                 }
 
                 const { visualIndex: vi } = await callGeminiVisualExtract(b64, apiKey);
@@ -4435,7 +4567,7 @@ service firebase.storage {
 
                     viBatchStatus.textContent = `正在识别 (${done + 1}/${queue.length})：${prod.name}`;
                     try {
-                        const b64 = await imageUrlToCompressedBase64(prod.images[0].url, 800, 0.72);
+                        const b64 = await imageUrlToCompressedBase64(prod.images[0].url, 1024, 0.75);
                         const { visualIndex: vi, model } = await callGeminiVisualExtract(b64, apiKey, (s) => {
                             viBatchStatus.textContent = `(${done + 1}/${queue.length}) ${s}`;
                         });
@@ -4503,21 +4635,27 @@ service firebase.storage {
                 `;
             } else {
                 pricingScanList.innerHTML = candidates.map((p) => {
+                    const safeId = escapeHtml(p.id);
                     const hitKw = PER_BOX_SCAN_KEYWORDS.find((kw) => `${p.name} ${p.note} ${p.ocrKeywords}`.toLowerCase().includes(kw.toLowerCase())) || "多件盒装";
                     const cover = p.images?.[0]?.url || "";
+                    const imgCount = p.images?.length || 0;
                     return `
-                        <label class="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 hover:border-violet-300 cursor-pointer transition">
-                            <input type="checkbox" class="pricing-scan-cb accent-violet-600 w-4 h-4 flex-shrink-0" value="${escapeHtml(p.id)}" checked>
+                        <div class="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 hover:border-violet-300 transition">
+                            <input id="ps-cb-${safeId}" type="checkbox" class="pricing-scan-cb accent-violet-600 w-4 h-4 flex-shrink-0 cursor-pointer" value="${safeId}" checked>
                             ${cover
-                                ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" class="w-11 h-11 rounded-lg object-cover bg-slate-100 flex-shrink-0">`
-                                : `<div class="w-11 h-11 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image text-xs"></i></div>`}
-                            <div class="min-w-0 flex-1">
+                                ? `<button type="button" data-lightbox-prod-id="${safeId}" title="点击放大查看包装细节与多角度照片"
+                                    class="relative w-12 h-12 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0 group cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-violet-500">
+                                    <img src="${escapeHtml(cover)}" alt="${escapeHtml(p.name)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition">
+                                    <span class="absolute bottom-0.5 right-0.5 px-1 py-0.2 rounded bg-slate-900/75 text-white text-[9px] font-bold leading-tight">${imgCount > 1 ? `${imgCount}图` : `<i class="fa-solid fa-expand text-[8px]"></i>`}</span>
+                                </button>`
+                                : `<div class="w-12 h-12 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image text-xs"></i></div>`}
+                            <label for="ps-cb-${safeId}" class="min-w-0 flex-1 cursor-pointer">
                                 <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
                                 <p class="text-[11px] text-slate-500 mt-0.5">
                                     ${p.sku ? `<span class="font-mono">${escapeHtml(p.sku)}</span> · ` : ""}每盒 <strong>${p.boxQty}</strong> 件 · 命中词：<span class="text-violet-700 font-semibold">${escapeHtml(hitKw)}</span>
                                 </p>
-                            </div>
-                        </label>
+                            </label>
+                        </div>
                     `;
                 }).join("");
             }
@@ -5475,8 +5613,31 @@ service firebase.storage {
             }
         });
 
+        function applyLightboxZoom(zoomed) {
+            lightboxZoomed = Boolean(zoomed);
+            if (lightboxZoomed) {
+                lightboxImg.className = "max-w-none max-h-none rounded-xl shadow-2xl select-none cursor-zoom-out";
+                lightboxImg.style.width = "min(175vw, 1750px)";
+                lightboxImg.style.height = "auto";
+                lightboxCanvas.classList.remove("items-center", "justify-center");
+                lightboxCanvas.classList.add("items-start", "justify-start");
+            } else {
+                lightboxImg.className = "max-h-full max-w-full object-contain rounded-xl shadow-2xl select-none transition-transform duration-200 cursor-zoom-in";
+                lightboxImg.style.width = "";
+                lightboxImg.style.height = "";
+                lightboxCanvas.classList.remove("items-start", "justify-start");
+                lightboxCanvas.classList.add("items-center", "justify-center");
+            }
+            if (lightboxZoomIcon) {
+                lightboxZoomIcon.className = lightboxZoomed
+                    ? "fa-solid fa-magnifying-glass-minus text-sm"
+                    : "fa-solid fa-magnifying-glass-plus text-sm";
+            }
+        }
+
         function renderLightboxSlide() {
             if (!lightboxImages.length) return;
+            applyLightboxZoom(false);
             const current = lightboxImages[lightboxIndex] || lightboxImages[0];
             lightboxImg.src = current.url;
             lightboxCounter.textContent = `${lightboxIndex + 1} / ${lightboxImages.length}`;
@@ -5507,7 +5668,7 @@ service firebase.storage {
         }
 
         function openLightbox(item, startIndex = 0) {
-            const imgs = item.images || [];
+            const imgs = item?.images || [];
             if (imgs.length === 0) return;
             lightboxItem = item;
             lightboxImages = imgs;
@@ -5524,21 +5685,37 @@ service firebase.storage {
             lightboxModal.classList.remove("hidden");
             syncBodyScrollLock();
         }
-        function closeLightbox() { lightboxModal.classList.add("hidden"); lightboxImg.src = ""; lightboxThumbs.innerHTML = ""; lightboxItem = null; lightboxImages = []; syncBodyScrollLock(); }
+        function closeLightbox() { applyLightboxZoom(false); lightboxModal.classList.add("hidden"); lightboxImg.src = ""; lightboxThumbs.innerHTML = ""; lightboxItem = null; lightboxImages = []; syncBodyScrollLock(); }
         function stepLightbox(delta) { if (lightboxImages.length <= 1) return; lightboxIndex = (lightboxIndex + delta + lightboxImages.length) % lightboxImages.length; renderLightboxSlide(); }
 
         closeLightboxBtn.addEventListener("click", closeLightbox);
+        lightboxZoomBtn.addEventListener("click", (e) => { e.stopPropagation(); applyLightboxZoom(!lightboxZoomed); });
+        lightboxImg.addEventListener("click", (e) => { e.stopPropagation(); applyLightboxZoom(!lightboxZoomed); });
         lightboxPrevBtn.addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(-1); });
         lightboxNextBtn.addEventListener("click", (e) => { e.stopPropagation(); stepLightbox(1); });
         lightboxCanvas.addEventListener("click", (e) => { if (e.target === lightboxCanvas) closeLightbox(); });
         lightboxThumbs.addEventListener("click", (e) => { const btn = e.target.closest("[data-lb-idx]"); if (!btn) return; lightboxIndex = Number(btn.dataset.lbIdx); renderLightboxSlide(); });
         lightboxCanvas.addEventListener("touchstart", (e) => { if (e.touches.length === 1) { lightboxTouchStartX = e.touches[0].clientX; lightboxTouchStartY = e.touches[0].clientY; } }, { passive: true });
         lightboxCanvas.addEventListener("touchend", (e) => {
-            if (e.changedTouches.length !== 1) return;
+            if (lightboxZoomed || e.changedTouches.length !== 1) return;
             const dx = e.changedTouches[0].clientX - lightboxTouchStartX;
             const dy = e.changedTouches[0].clientY - lightboxTouchStartY;
             if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.2) stepLightbox(dx < 0 ? 1 : -1);
         }, { passive: true });
+
+        // 全局缩略图点击放大委托（覆盖全部商品、现有库存、待入库、整盒计价扫描、拍照搜图、回收站）
+        document.addEventListener("click", (e) => {
+            const trigger = e.target.closest("[data-lightbox-prod-id]");
+            if (!trigger) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const prodId = trigger.dataset.lightboxProdId;
+            const startIdx = parseInt(trigger.dataset.lightboxIdx || "0", 10) || 0;
+            const found = allProducts.find((p) => p.id === prodId) || deletedProducts.find((p) => p.id === prodId);
+            if (found && found.images?.length) {
+                openLightbox(found, startIdx);
+            }
+        });
 
         // 摄像头条码扫描
         async function stopAndClearScanner() {
@@ -5735,7 +5912,11 @@ service firebase.storage {
                 return `
                     <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-soft flex flex-col sm:flex-row sm:items-center gap-3">
                         <div class="flex items-center gap-3 flex-1 min-w-0">
-                            ${coverSrc ? `<img src="${escapeHtml(coverSrc)}" alt="" loading="lazy" class="w-14 h-14 rounded-xl object-cover bg-slate-100 flex-shrink-0">` : `<div class="w-14 h-14 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>`}
+                            ${coverSrc
+                                ? `<button type="button" data-lightbox-prod-id="${escapeHtml(item.id)}" title="点击放大查看多角度照片" class="relative w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0 group cursor-zoom-in">
+                                    <img src="${escapeHtml(coverSrc)}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition">
+                                </button>`
+                                : `<div class="w-14 h-14 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>`}
                             <div class="min-w-0 flex-1">
                                 <h4 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name || "未命名商品")}</h4>
                                 <p class="text-xs text-slate-500 mt-0.5">${item.sku ? `<span class="font-mono">${escapeHtml(item.sku)}</span> · ` : ""}空${item.airStock}/海${item.seaStock}</p>
@@ -5880,6 +6061,7 @@ service firebase.storage {
             });
 
             updateVisualIndexCoverageUI();
+            updateInstockStatsAndRender(false);
         }
 
         function getFilteredProducts() {
@@ -5897,16 +6079,171 @@ service firebase.storage {
             });
         }
 
-        function buildCostStripHtml(item) {
-            if (!showCosts) return "";
-            const parts = [];
-            if (item.airCost !== null) parts.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-100/80 text-sky-800 font-semibold">空运 ${formatUsd(item.airCost)}</span>`);
-            if (item.seaCost !== null) parts.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100/80 text-emerald-800 font-semibold">海运 ${formatUsd(item.seaCost)}</span>`);
-            if (item.catalogCost !== null) parts.push(`<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100/80 text-amber-800 font-semibold">目录 ${formatUsd(item.catalogCost)}</span>`);
-            if (parts.length === 0) parts.push(`<span class="text-orange-600 font-medium">待补全成本</span>`);
-            parts.push(`<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 font-medium">${item.boxQty}件/盒</span>`);
-            if (item.costBasis) parts.push(`<span class="text-slate-500 truncate">${escapeHtml(item.costBasis)}</span>`);
-            return `<div class="px-3.5 sm:px-4 py-2 bg-amber-50/70 border-t border-amber-100 flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">${parts.join("")}</div>`;
+        // 统一「现有库存（空/海运）+ 空/海运价格上下严格对齐 + 待入库」展示区块
+        // 复用场景：全部商品卡片 / 现有库存卡片 / 拍照搜产品 Top 8 卡片
+        function renderAlignedStockAndPriceHtml(item, compact = false) {
+            const livePending = getLivePendingForProduct(item.id, item);
+            const hasPending = livePending.airPending > 0 || livePending.seaPending > 0;
+            const hasAirCost = item.airCost !== null && item.airCost > 0;
+            const hasSeaCost = item.seaCost !== null && item.seaCost > 0;
+            const hasCatalogCost = item.catalogCost !== null && item.catalogCost > 0;
+            const showLegacyFallback = !hasAirCost && !hasSeaCost && hasCatalogCost;
+
+            const outerCls = compact
+                ? "rounded-xl bg-slate-50/95 border border-slate-200/80 p-2 space-y-1.5 text-[11px] tabular-nums"
+                : "px-3.5 sm:px-4 py-2.5 bg-slate-50/90 border-t border-slate-100 space-y-1.5 text-[11px] tabular-nums";
+
+            const priceBlock = showCosts ? `
+                <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-200/70">
+                    <div class="flex items-center justify-between px-2 py-1 rounded-lg bg-sky-50/80 border border-sky-100/90">
+                        <span class="text-sky-700 font-medium whitespace-nowrap">✈️ 空运价:</span>
+                        <span class="font-extrabold ${hasAirCost ? "text-sky-900" : "text-slate-400"}">${hasAirCost ? formatUsd(item.airCost) : "--"}</span>
+                    </div>
+                    <div class="flex items-center justify-between px-2 py-1 rounded-lg bg-emerald-50/80 border border-emerald-100/90">
+                        <span class="text-emerald-700 font-medium whitespace-nowrap">🚢 海运价:</span>
+                        <span class="font-extrabold ${hasSeaCost ? "text-emerald-900" : "text-slate-400"}">${hasSeaCost ? formatUsd(item.seaCost) : "--"}</span>
+                    </div>
+                </div>
+                ${showLegacyFallback ? `
+                    <div class="flex items-center justify-between px-1 text-[10px] text-slate-400">
+                        <span>未分渠道原价: ${formatUsd(item.catalogCost)}</span>
+                        ${item.costBasis ? `<span class="truncate ml-2">${escapeHtml(item.costBasis)}</span>` : ""}
+                    </div>
+                ` : (!compact && item.costBasis ? `<div class="px-1 text-[10px] text-slate-400 truncate">${escapeHtml(item.costBasis)}</div>` : "")}
+            ` : "";
+
+            return `
+                <div class="${outerCls}">
+                    <!-- 现有库存：左空运 / 右海运严格对齐 -->
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <div class="flex items-center justify-between bg-white px-2 py-1.5 rounded-lg border border-slate-200/80">
+                            <span class="text-slate-500 font-medium whitespace-nowrap">✈️ 空运库存</span>
+                            <span class="font-extrabold ${item.airStock > 0 ? "text-sky-700" : "text-slate-400"}">${item.airStock}</span>
+                        </div>
+                        <div class="flex items-center justify-between bg-white px-2 py-1.5 rounded-lg border border-slate-200/80">
+                            <span class="text-slate-500 font-medium whitespace-nowrap">🚢 海运库存</span>
+                            <span class="font-extrabold ${item.seaStock > 0 ? "text-emerald-700" : "text-slate-400"}">${item.seaStock}</span>
+                        </div>
+                    </div>
+
+                    ${priceBlock}
+
+                    <!-- 待入库（空/海运在途汇总） -->
+                    <div class="flex items-center justify-between px-2 py-1 rounded-lg border ${hasPending ? "bg-amber-50/85 border-amber-200 text-amber-800" : "bg-white/80 border-slate-200/60 text-slate-400"}">
+                        <span class="${hasPending ? "text-amber-700 font-semibold" : "text-slate-500 font-medium"}">待入库</span>
+                        <span class="font-bold">
+                            空 ${livePending.airPending}
+                            <span class="opacity-40 mx-1">/</span>
+                            海 ${livePending.seaPending}
+                        </span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderProductCardHtml(item) {
+            const safeId = escapeHtml(item.id);
+            const safeName = escapeHtml(item.name || "未命名商品");
+            const safeSku = escapeHtml(item.sku || "");
+            const safeLocation = escapeHtml(item.location || "");
+            const safeNote = escapeHtml(item.note || "");
+            const statusStyle = STATUS_STYLES[item.status] || LEGACY_STATUS_STYLE;
+            const imgs = item.images || [];
+            const coverSrc = imgs[0]?.url || "";
+            const imgCount = imgs.length;
+            const hasVi = Boolean(item.visualIndex?.updatedAt);
+            const incomplete = isProductIncomplete(item);
+
+            return `
+                <article class="bg-white rounded-2xl border border-slate-200/80 shadow-soft hover:shadow-md hover:border-slate-300/80 transition flex flex-col overflow-hidden">
+                    <div class="p-3.5 sm:p-4 flex gap-3.5 flex-1">
+                        <!-- 封面主图（支持全局点击放大 Lightbox） -->
+                        ${coverSrc ? `
+                            <button type="button" data-lightbox-prod-id="${safeId}" title="点击放大查看多角度照片"
+                                class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 flex-shrink-0 relative group cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <img src="${escapeHtml(coverSrc)}" alt="${safeName}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                                ${imgCount > 1 ? `
+                                    <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold backdrop-blur-sm flex items-center gap-1 shadow-sm">
+                                        <i class="fa-regular fa-images text-[9px]"></i>${imgCount}张
+                                    </span>
+                                ` : `
+                                    <span class="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-lg bg-slate-900/65 text-white text-[10px] flex items-center justify-center backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition">
+                                        <i class="fa-solid fa-expand"></i>
+                                    </span>
+                                `}
+                            </button>
+                        ` : `
+                            <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-slate-100 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 flex-shrink-0">
+                                <i class="fa-regular fa-image text-xl mb-1"></i>
+                                <span class="text-[10px]">无照片</span>
+                            </div>
+                        `}
+
+                        <!-- 右侧信息（完全只读库存展示，无手动改库存控件） -->
+                        <div class="flex-1 min-w-0 flex flex-col justify-between">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                    <button type="button" data-action="status-menu" data-id="${safeId}" title="点击切换状态"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition hover:brightness-95 cursor-pointer ${statusStyle.badge}">
+                                        <span class="w-1.5 h-1.5 rounded-full ${statusStyle.dot}"></span>
+                                        <span>${escapeHtml(item.status)}</span>
+                                        <i class="fa-solid fa-chevron-down text-[8px] opacity-65"></i>
+                                    </button>
+                                    ${item.pricingMode === "per_box" ? `
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 border border-violet-200 text-[10px] font-bold">
+                                            整盒/套计价
+                                        </span>
+                                    ` : ""}
+                                    ${incomplete ? `<span class="px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-semibold">待补资料</span>` : ""}
+                                    ${hasVi ? `<span title="已建立云端视觉索引" class="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-[10px] font-semibold"><i class="fa-solid fa-brain text-[9px]"></i></span>` : ""}
+                                </div>
+
+                                <h3 class="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug line-clamp-2 break-words" title="${safeName}">
+                                    ${safeName}
+                                </h3>
+
+                                <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                                    ${safeSku ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-[11px] truncate max-w-full"><i class="fa-solid fa-barcode text-[10px] text-slate-400"></i>${safeSku}</span>` : ""}
+                                    ${item.boxQty > 1 ? `<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">${item.boxQty}件/盒</span>` : ""}
+                                    ${safeLocation ? `<span class="inline-flex items-center gap-1 text-[11px] text-slate-500 truncate"><i class="fa-solid fa-location-dot text-[10px] text-blue-500"></i>${safeLocation}</span>` : ""}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 只读双渠道库存 + 空/海运价格上下对齐 + 待入库 -->
+                    ${renderAlignedStockAndPriceHtml(item, false)}
+
+                    ${safeNote ? `
+                        <div class="px-3.5 sm:px-4 py-1.5 bg-slate-50/60 border-t border-slate-100 text-xs text-slate-600 flex items-start gap-1.5">
+                            <i class="fa-regular fa-note-sticky text-slate-400 mt-0.5 flex-shrink-0"></i>
+                            <p class="line-clamp-1 break-words">${safeNote}</p>
+                        </div>
+                    ` : ""}
+
+                    <!-- 底部操作区：+待入库 / 盘点校准 / 编辑 / 删除 -->
+                    <div class="px-3 sm:px-4 py-2 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                        <button type="button" data-action="quick-inbound" data-id="${safeId}"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition cursor-pointer">
+                            <i class="fa-solid fa-plus text-[9px]"></i>待入库
+                        </button>
+                        <div class="flex items-center gap-1 flex-shrink-0">
+                            <button type="button" data-action="adjust-stock" data-id="${safeId}" title="低频盘点校准（需填原因）"
+                                class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition cursor-pointer">
+                                <i class="fa-solid fa-scale-balanced text-[10px]"></i><span>校准</span>
+                            </button>
+                            <button type="button" data-action="edit" data-id="${safeId}"
+                                class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer">
+                                <i class="fa-regular fa-pen-to-square"></i><span>编辑</span>
+                            </button>
+                            <button type="button" data-action="delete" data-id="${safeId}"
+                                class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `;
         }
 
         function renderProductList() {
@@ -5939,135 +6276,109 @@ service firebase.storage {
                 paginationHint.textContent = `已加载全部 ${list.length} 条记录`;
             }
 
-            productListEl.innerHTML = displayedList.map((item) => {
-                const safeId = escapeHtml(item.id);
-                const safeName = escapeHtml(item.name || "未命名商品");
-                const safeSku = escapeHtml(item.sku || "");
-                const safeLocation = escapeHtml(item.location || "");
-                const safeNote = escapeHtml(item.note || "");
-                const statusStyle = STATUS_STYLES[item.status] || LEGACY_STATUS_STYLE;
-                const imgs = item.images || [];
-                const coverSrc = imgs[0]?.url || "";
-                const imgCount = imgs.length;
-                const livePending = getLivePendingForProduct(item.id, item);
-                const hasPending = livePending.airPending > 0 || livePending.seaPending > 0;
-                const hasVi = Boolean(item.visualIndex?.updatedAt);
-                const incomplete = isProductIncomplete(item);
-
-                return `
-                    <article class="bg-white rounded-2xl border border-slate-200/80 shadow-soft hover:shadow-md hover:border-slate-300/80 transition flex flex-col overflow-hidden">
-                        <div class="p-3.5 sm:p-4 flex gap-3.5 flex-1">
-                            <!-- 封面主图 -->
-                            ${coverSrc ? `
-                                <button type="button" data-action="preview" data-id="${safeId}"
-                                    class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 flex-shrink-0 relative group cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                    <img src="${escapeHtml(coverSrc)}" alt="${safeName}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
-                                    ${imgCount > 1 ? `
-                                        <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/80 text-white text-[10px] font-bold backdrop-blur-sm flex items-center gap-1 shadow-sm">
-                                            <i class="fa-regular fa-images text-[9px]"></i>${imgCount}张
-                                        </span>
-                                    ` : `
-                                        <span class="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-lg bg-slate-900/65 text-white text-[10px] flex items-center justify-center backdrop-blur-sm opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition">
-                                            <i class="fa-solid fa-expand"></i>
-                                        </span>
-                                    `}
-                                </button>
-                            ` : `
-                                <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-slate-100 border border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 flex-shrink-0">
-                                    <i class="fa-regular fa-image text-xl mb-1"></i>
-                                    <span class="text-[10px]">无照片</span>
-                                </div>
-                            `}
-
-                            <!-- 右侧信息（完全只读库存展示，无手动改库存控件） -->
-                            <div class="flex-1 min-w-0 flex flex-col justify-between">
-                                <div>
-                                    <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-                                        <button type="button" data-action="status-menu" data-id="${safeId}" title="点击切换状态"
-                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition hover:brightness-95 cursor-pointer ${statusStyle.badge}">
-                                            <span class="w-1.5 h-1.5 rounded-full ${statusStyle.dot}"></span>
-                                            <span>${escapeHtml(item.status)}</span>
-                                            <i class="fa-solid fa-chevron-down text-[8px] opacity-65"></i>
-                                        </button>
-                                        ${item.pricingMode === "per_box" ? `
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 border border-violet-200 text-[10px] font-bold">
-                                                整盒/套计价
-                                            </span>
-                                        ` : ""}
-                                        ${incomplete ? `<span class="px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[10px] font-semibold">待补资料</span>` : ""}
-                                        ${hasVi ? `<span title="已建立云端视觉索引" class="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-[10px] font-semibold"><i class="fa-solid fa-brain text-[9px]"></i></span>` : ""}
-                                    </div>
-
-                                    <h3 class="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug line-clamp-2 break-words" title="${safeName}">
-                                        ${safeName}
-                                    </h3>
-
-                                    <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                                        ${safeSku ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-mono text-[11px] truncate max-w-full"><i class="fa-solid fa-barcode text-[10px] text-slate-400"></i>${safeSku}</span>` : ""}
-                                        ${item.boxQty > 1 ? `<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">${item.boxQty}件/盒</span>` : ""}
-                                        ${safeLocation ? `<span class="inline-flex items-center gap-1 text-[11px] text-slate-500 truncate"><i class="fa-solid fa-location-dot text-[10px] text-blue-500"></i>${safeLocation}</span>` : ""}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 只读双渠道库存 & 在途待入库条 -->
-                        <div class="px-3.5 sm:px-4 py-2 bg-slate-50/90 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px] tabular-nums">
-                            <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-xl border border-slate-200/70">
-                                <span class="text-slate-500 font-medium">现有库存</span>
-                                <span class="font-bold text-slate-800">
-                                    <span class="text-sky-700">空${item.airStock}</span>
-                                    <span class="text-slate-300 mx-0.5">/</span>
-                                    <span class="text-emerald-700">海${item.seaStock}</span>
-                                </span>
-                            </div>
-                            <div class="flex items-center justify-between ${hasPending ? "bg-amber-50/80 border-amber-200" : "bg-white border-slate-200/70"} px-2.5 py-1.5 rounded-xl border">
-                                <span class="${hasPending ? "text-amber-700" : "text-slate-500"} font-medium">待入库</span>
-                                <span class="font-bold ${hasPending ? "text-amber-800" : "text-slate-400"}">
-                                    空${livePending.airPending}
-                                    <span class="opacity-40 mx-0.5">/</span>
-                                    海${livePending.seaPending}
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- 成本展示条（默认隐藏） -->
-                        ${buildCostStripHtml(item)}
-
-                        ${safeNote ? `
-                            <div class="px-3.5 sm:px-4 py-1.5 bg-slate-50/60 border-t border-slate-100 text-xs text-slate-600 flex items-start gap-1.5">
-                                <i class="fa-regular fa-note-sticky text-slate-400 mt-0.5 flex-shrink-0"></i>
-                                <p class="line-clamp-1 break-words">${safeNote}</p>
-                            </div>
-                        ` : ""}
-
-                        <!-- 底部操作区：+待入库 / 盘点校准 / 编辑 / 删除 -->
-                        <div class="px-3 sm:px-4 py-2 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between gap-1.5">
-                            <button type="button" data-action="quick-inbound" data-id="${safeId}"
-                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 transition cursor-pointer">
-                                <i class="fa-solid fa-plus text-[9px]"></i>待入库
-                            </button>
-                            <div class="flex items-center gap-1 flex-shrink-0">
-                                <button type="button" data-action="adjust-stock" data-id="${safeId}" title="低频盘点校准（需填原因）"
-                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition cursor-pointer">
-                                    <i class="fa-solid fa-scale-balanced text-[10px]"></i><span>校准</span>
-                                </button>
-                                <button type="button" data-action="edit" data-id="${safeId}"
-                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer">
-                                    <i class="fa-regular fa-pen-to-square"></i><span>编辑</span>
-                                </button>
-                                <button type="button" data-action="delete" data-id="${safeId}"
-                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
-                                    <i class="fa-regular fa-trash-can"></i>
-                                </button>
-                            </div>
-                        </div>
-                    </article>
-                `;
-            }).join("");
+            productListEl.innerHTML = displayedList.map((item) => renderProductCardHtml(item)).join("");
         }
 
-        productListEl.addEventListener("click", (e) => {
+        // ==================== 视图二：「现有库存」实时统计与子筛选渲染 ====================
+        function getInStockBaseList() {
+            return allProducts.filter((item) => (item.airStock || 0) > 0 || (item.seaStock || 0) > 0);
+        }
+
+        function updateInstockStatsAndRender(forceRender = false) {
+            const base = getInStockBaseList();
+            let airTotal = 0;
+            let seaTotal = 0;
+            let cntAirOnly = 0;
+            let cntSeaOnly = 0;
+            let cntBoth = 0;
+
+            base.forEach((item) => {
+                const a = item.airStock || 0;
+                const s = item.seaStock || 0;
+                airTotal += a;
+                seaTotal += s;
+                if (a > 0 && s > 0) cntBoth += 1;
+                else if (a > 0) cntAirOnly += 1;
+                else if (s > 0) cntSeaOnly += 1;
+            });
+
+            navInstockBadge.textContent = String(base.length);
+            instockStatSkus.textContent = base.length.toLocaleString();
+            instockStatAir.textContent = airTotal.toLocaleString();
+            instockStatSea.textContent = seaTotal.toLocaleString();
+            instockStatTotal.textContent = (airTotal + seaTotal).toLocaleString();
+
+            const modeCounts = { ALL: base.length, AIR_ONLY: cntAirOnly, SEA_ONLY: cntSeaOnly, BOTH: cntBoth };
+            instockChannelBar.querySelectorAll(".instock-chip").forEach((btn) => {
+                const cntEl = btn.querySelector(".instock-cnt");
+                if (cntEl) cntEl.textContent = modeCounts[btn.dataset.instockMode] ?? 0;
+            });
+
+            if (forceRender || currentMainTab === "instock") {
+                renderInstockList();
+            }
+        }
+
+        function renderInstockList() {
+            const base = getInStockBaseList();
+            const kw = instockSearchKeyword.toLowerCase();
+            const filtered = base.filter((item) => {
+                const a = item.airStock || 0;
+                const s = item.seaStock || 0;
+                if (instockChannelFilter === "AIR_ONLY" && !(a > 0 && s === 0)) return false;
+                if (instockChannelFilter === "SEA_ONLY" && !(s > 0 && a === 0)) return false;
+                if (instockChannelFilter === "BOTH" && !(a > 0 && s > 0)) return false;
+                if (!kw) return true;
+                const hay = [item.name, item.sku, item.location, item.operator, item.note, item.ocrKeywords, item.visualSearchTokens]
+                    .filter(Boolean).join(" ").toLowerCase();
+                return hay.includes(kw);
+            });
+
+            // 按总库存降序排列，方便仓管快速查看主销有货商品
+            filtered.sort((a, b) => ((b.airStock + b.seaStock) - (a.airStock + a.seaStock)) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
+            instockFilteredCount.textContent = String(filtered.length);
+
+            if (filtered.length === 0) {
+                const hasFilter = Boolean(instockSearchKeyword || instockChannelFilter !== "ALL");
+                instockListEl.innerHTML = `
+                    <div class="col-span-full py-14 px-4 text-center bg-white rounded-2xl border border-slate-200/80 shadow-soft">
+                        <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center mb-3">
+                            <i class="fa-solid fa-warehouse text-xl"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-700">${hasFilter ? "当前筛选条件下暂无有货商品" : "暂无实际有货商品"}</p>
+                        <p class="text-xs text-slate-400 mt-1">${hasFilter ? "可切换子筛选或清空搜索词查看" : "当在「待入库管理」确认分批入库或执行「盘点校准」录入正库存后，有货商品将自动在此汇集"}</p>
+                        ${hasFilter ? `<button type="button" data-action="reset-instock-filters" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">重置有货筛选</button>` : ""}
+                    </div>
+                `;
+                return;
+            }
+
+            instockListEl.innerHTML = filtered.map((item) => renderProductCardHtml(item)).join("");
+        }
+
+        function setActiveInstockChip(modeKey) {
+            instockChannelFilter = modeKey;
+            instockChannelBar.querySelectorAll(".instock-chip").forEach((btn) => {
+                const isSelected = btn.dataset.instockMode === modeKey;
+                btn.className = isSelected
+                    ? "instock-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer"
+                    : "instock-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition cursor-pointer";
+            });
+        }
+
+        instockChannelBar.addEventListener("click", (e) => {
+            const chip = e.target.closest(".instock-chip");
+            if (!chip) return;
+            setActiveInstockChip(chip.dataset.instockMode);
+            renderInstockList();
+        });
+
+        instockSearchInput.addEventListener("input", (e) => {
+            instockSearchKeyword = e.target.value.trim();
+            renderInstockList();
+        });
+
+        function handleProductCardAction(e) {
             const actionBtn = e.target.closest("[data-action]");
             if (!actionBtn) return;
             const action = actionBtn.dataset.action;
@@ -6082,6 +6393,14 @@ service firebase.storage {
                 return;
             }
 
+            if (action === "reset-instock-filters") {
+                instockSearchKeyword = "";
+                instockSearchInput.value = "";
+                setActiveInstockChip("ALL");
+                renderInstockList();
+                return;
+            }
+
             const item = allProducts.find((p) => p.id === actionBtn.dataset.id);
             if (!item) return;
 
@@ -6091,7 +6410,10 @@ service firebase.storage {
             else if (action === "adjust-stock") openAdjustStockModal(item);
             else if (action === "quick-inbound") openInboundCreateModal(item);
             else if (action === "status-menu") { e.stopPropagation(); openStatusPopover(item, actionBtn); }
-        });
+        }
+
+        productListEl.addEventListener("click", handleProductCardAction);
+        instockListEl.addEventListener("click", handleProductCardAction);
 
         function setActiveStatusChip(statusKey) {
             activeStatusFilter = statusKey;
