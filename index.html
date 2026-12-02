@@ -2396,10 +2396,19 @@ service firebase.storage {
                 ? (Array.isArray(raw.stockAdjustLogs) ? raw.stockAdjustLogs : Object.values(raw.stockAdjustLogs))
                 : [];
 
+            const aliasSkus = raw.aliasSkus
+                ? (Array.isArray(raw.aliasSkus) ? raw.aliasSkus : Object.values(raw.aliasSkus))
+                    .map((s) => String(s || "").trim())
+                    .filter(Boolean)
+                : [];
+            const aliasSkusText = aliasSkus.join(" ");
+
             return {
                 id,
                 name: raw.name ? String(raw.name) : "",
                 sku: raw.sku ? String(raw.sku) : "",
+                aliasSkus,
+                aliasSkusText,
                 boxQty: Number.isFinite(boxQtyVal) && boxQtyVal >= 1 ? boxQtyVal : 1,
                 pricingMode,
                 hasSplitStock,
@@ -2425,9 +2434,11 @@ service firebase.storage {
                 images,
                 imageUrl: images[0]?.url || "",
                 storagePath: images[0]?.storagePath || (raw.storagePath ? String(raw.storagePath) : ""),
-                isDeleted: raw.isDeleted === true,
+                isDeleted: raw.isDeleted === true || raw.deleted === true,
                 deletedAt: raw.deletedAt || null,
                 deletedBy: raw.deletedBy ? String(raw.deletedBy) : "",
+                mergedIntoId: raw.mergedIntoId ? String(raw.mergedIntoId) : "",
+                mergedIntoSku: raw.mergedIntoSku ? String(raw.mergedIntoSku) : "",
                 createdAt: Number(raw.createdAt) || 0,
                 updatedAt: Number(raw.updatedAt) || 0
             };
@@ -3382,7 +3393,7 @@ service firebase.storage {
             const kw = keyword.trim().toLowerCase();
             const matches = allProducts.filter((p) => {
                 if (!kw) return true;
-                const hay = [p.name, p.sku, p.ocrKeywords, p.visualSearchTokens, p.location].filter(Boolean).join(" ").toLowerCase();
+                const hay = [p.name, p.sku, p.aliasSkusText, p.ocrKeywords, p.visualSearchTokens, p.location].filter(Boolean).join(" ").toLowerCase();
                 return hay.includes(kw);
             }).slice(0, 20);
 
@@ -3392,9 +3403,9 @@ service firebase.storage {
                 inbProductDropdown.innerHTML = matches.map((p) => {
                     const cover = p.images?.[0]?.url || "";
                     const costHint = [
-                        p.airCost !== null ? `空${formatUsd(p.airCost)}` : "",
-                        p.seaCost !== null ? `海${formatUsd(p.seaCost)}` : "",
-                        p.catalogCost !== null ? `目录${formatUsd(p.catalogCost)}` : ""
+                        p.airCost !== null && p.airCost > 0 ? `空${formatUsd(p.airCost)}` : "",
+                        p.seaCost !== null && p.seaCost > 0 ? `海${formatUsd(p.seaCost)}` : "",
+                        !(p.airCost > 0) && !(p.seaCost > 0) && p.catalogCost !== null && p.catalogCost > 0 ? `原价${formatUsd(p.catalogCost)}` : ""
                     ].filter(Boolean).join(" ");
                     return `
                         <button type="button" data-pick-prod-id="${escapeHtml(p.id)}"
@@ -3790,12 +3801,16 @@ service firebase.storage {
             updateInboundStatsAndBadges();
             const kw = inboundSearchKeyword.toLowerCase();
 
+            const productMap = new Map();
+            allProducts.forEach((p) => productMap.set(p.id, p));
+
             const list = allInboundBatches.filter((b) => {
                 if (inboundStatusFilter === "ACTIVE" && b.status === "completed") return false;
                 if (inboundStatusFilter !== "ACTIVE" && inboundStatusFilter !== "ALL" && b.status !== inboundStatusFilter) return false;
                 if (inboundChannelFilter !== "ALL" && b.channel !== inboundChannelFilter) return false;
                 if (!kw) return true;
-                return [b.productName, b.sku, b.note, b.operator].filter(Boolean).join(" ").toLowerCase().includes(kw);
+                const linked = productMap.get(b.productId);
+                return [b.productName, b.sku, linked?.aliasSkusText, b.note, b.operator].filter(Boolean).join(" ").toLowerCase().includes(kw);
             });
 
             if (list.length === 0) {
@@ -3808,9 +3823,6 @@ service firebase.storage {
                 `;
                 return;
             }
-
-            const productMap = new Map();
-            allProducts.forEach((p) => productMap.set(p.id, p));
 
             inboundListEl.innerHTML = list.map((b) => {
                 const prod = productMap.get(b.productId);
@@ -4125,13 +4137,55 @@ service firebase.storage {
             throw lastErr || new Error("[步骤3: Gemini API 请求失败 - 所有候选视觉模型均不可用]");
         }
 
-        // 统一拉图 + 离屏 Canvas 压缩（≤1024px, JPEG 0.75）+ 同源 /api/img-proxy 自动兜底 + 分阶段报错
+        function appendCorsCacheBuster(urlStr) {
+            const sep = urlStr.includes("?") ? "&" : "?";
+            return `${urlStr}${sep}_cors_ts=${Date.now()}`;
+        }
+
+        function loadImageCrossOriginToBase64(imgUrl, maxDim = 1024, quality = 0.75) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.referrerPolicy = "no-referrer";
+                img.onload = () => {
+                    try {
+                        let w = img.naturalWidth || img.width;
+                        let h = img.naturalHeight || img.height;
+                        if (!w || !h) { reject(new Error("图片尺寸无效")); return; }
+                        if (w > maxDim || h > maxDim) {
+                            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                        }
+                        const canvas = document.createElement("canvas");
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext("2d");
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+                        const comma = dataUrl.indexOf(",");
+                        if (comma < 0) { reject(new Error("Canvas 输出为空")); return; }
+                        resolve(dataUrl.slice(comma + 1));
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                img.onerror = () => reject(new Error("Image crossOrigin 加载被拦截或失败"));
+                img.src = appendCorsCacheBuster(imgUrl);
+            });
+        }
+
+        // 统一拉图 + 防 Chrome 旧磁盘缓存 CORS 拦截（直连 no-store + 同源代理 + crossOrigin Image 三路兜底）+ Canvas 压缩（≤1024px, JPEG 0.75）
         async function imageUrlToCompressedBase64(imgUrl, maxDim = 1024, quality = 0.75) {
+            if (window.location.protocol === "file:") {
+                throw new Error("请通过 https://rlwarehouse.vercel.app 访问（本地 file:// 协议受浏览器安全策略限制）");
+            }
             if (!imgUrl) throw new Error("[步骤1: 读取商品图失败 - 该商品暂无封面图片]");
 
             let rawBlob = null;
 
-            // [步骤 1] 读取商品图片为 Blob（支持 Base64 / CORS 直连 / Vercel 同源代理兜底）
+            // [步骤 1] 读取商品图片为 Blob（支持 Base64 / 防缓存 CORS 直连 / 同源代理 / crossOrigin Image 三路兜底）
             if (imgUrl.startsWith("data:image/")) {
                 try {
                     const resp = await fetch(imgUrl);
@@ -4141,27 +4195,41 @@ service firebase.storage {
                 }
             } else {
                 let directErrMsg = "";
+                let proxyErrMsg = "";
                 try {
-                    const resp = await fetch(imgUrl, { mode: "cors", cache: "force-cache" });
+                    const bustedUrl = appendCorsCacheBuster(imgUrl);
+                    const resp = await fetch(bustedUrl, { mode: "cors", credentials: "omit", cache: "no-store" });
                     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                     rawBlob = await resp.blob();
                 } catch (directErr) {
                     directErrMsg = directErr?.message || "CORS/网络拦截";
-                    // 仅对本项目 Firebase Storage URL 启用 Vercel 同源代理兜底
+                    // 第二路：仅对本项目 Firebase Storage URL 启用 Vercel 同源代理兜底
                     const isProjectStorage = imgUrl.startsWith("https://firebasestorage.googleapis.com/v0/b/rlwarehouse.firebasestorage.app/");
                     if (isProjectStorage) {
                         try {
-                            const proxyResp = await fetch(`/api/img-proxy?url=${encodeURIComponent(imgUrl)}`);
+                            const proxyResp = await fetch(`/api/img-proxy?url=${encodeURIComponent(imgUrl)}&_ts=${Date.now()}`, { cache: "no-store" });
                             if (!proxyResp.ok) {
                                 const errJson = await proxyResp.json().catch(() => ({}));
                                 throw new Error(errJson?.error || `代理 HTTP ${proxyResp.status}`);
                             }
                             rawBlob = await proxyResp.blob();
                         } catch (proxyErr) {
-                            throw new Error(`[步骤1: 读取商品图失败 - CORS/网络异常（直连: ${directErrMsg}；同源代理: ${proxyErr?.message || "不可用"}）]`);
+                            proxyErrMsg = proxyErr?.message || "代理不可用";
                         }
-                    } else {
-                        throw new Error(`[步骤1: 读取商品图失败 - CORS/网络异常（${directErrMsg}）]`);
+                    }
+
+                    // 第三路：使用 new Image() + crossOrigin="anonymous" + 防缓存参数直接绘制到 Canvas 转 Base64
+                    if (!rawBlob) {
+                        try {
+                            return await loadImageCrossOriginToBase64(imgUrl, maxDim, quality);
+                        } catch (imgErr) {
+                            const detail = [
+                                `直连: ${directErrMsg}`,
+                                proxyErrMsg ? `同源代理: ${proxyErrMsg}` : "",
+                                `Image兜底: ${imgErr?.message || "失败"}`
+                            ].filter(Boolean).join("；");
+                            throw new Error(`[步骤1: 读取商品图失败 - CORS/网络异常（${detail}）]`);
+                        }
                     }
                 }
             }
@@ -4200,17 +4268,18 @@ service firebase.storage {
             let rawScore = 0;
             let maxPossible = 0;
 
-            const prodNameSku = `${prod.name} ${prod.sku}`.toLowerCase();
+            const aliasList = (prod.aliasSkus || []).map((a) => a.toLowerCase());
+            const prodNameSku = `${prod.name} ${prod.sku} ${prod.aliasSkusText || ""}`.toLowerCase();
             const prodOcrAll = `${prod.ocrKeywords} ${(prod.visualIndex?.ocr_text || []).join(" ")}`.toLowerCase();
             const prodIpAll = `${prod.name} ${(prod.visualIndex?.ip_character || []).join(" ")}`.toLowerCase();
-            const prodVisualAll = `${prod.name} ${prod.sku} ${prod.ocrKeywords} ${prod.visualSearchTokens}`.toLowerCase();
+            const prodVisualAll = `${prod.name} ${prod.sku} ${prod.aliasSkusText || ""} ${prod.ocrKeywords} ${prod.visualSearchTokens}`.toLowerCase();
 
             // 1. OCR 包装印刷文字匹配（权重最高）
             const qOcrTokens = tokenizeForMatch((qVi.ocr_text || []).join(" "));
             if (qOcrTokens.length > 0) {
                 maxPossible += Math.min(qOcrTokens.length, 10) * 6;
                 qOcrTokens.slice(0, 14).forEach((tk) => {
-                    if (prod.sku && prod.sku.toLowerCase() === tk) rawScore += 18;
+                    if ((prod.sku && prod.sku.toLowerCase() === tk) || aliasList.includes(tk)) rawScore += 18;
                     else if (prodOcrAll.includes(tk)) rawScore += 6;
                     else if (prodNameSku.includes(tk)) rawScore += 5;
                     else if (prodVisualAll.includes(tk)) rawScore += 3;
@@ -4252,6 +4321,10 @@ service firebase.storage {
         }
 
         function openVisualSearchModal() {
+            if (window.location.protocol === "file:") {
+                showToast("请通过 https://rlwarehouse.vercel.app 访问", "error");
+                return;
+            }
             closeExportDropdown();
             closeStatusPopover();
             const hasKey = Boolean(getSavedGeminiKey());
@@ -4424,7 +4497,15 @@ service firebase.storage {
         });
 
         // ==================== 单品自动识别视觉标签 & 云端批量视觉索引生成 ====================
+        if (window.location.protocol === "file:") {
+            setTimeout(() => showToast("请通过 https://rlwarehouse.vercel.app 访问", "warning"), 800);
+        }
+
         autoTagSingleBtn.addEventListener("click", async () => {
+            if (window.location.protocol === "file:") {
+                showToast("请通过 https://rlwarehouse.vercel.app 访问", "error");
+                return;
+            }
             const apiKey = getSavedGeminiKey();
             if (!apiKey) {
                 showToast("请先在右上角「设置」中配置 Gemini API Key", "warning");
@@ -4534,6 +4615,10 @@ service firebase.storage {
 
         viStartBatchBtn.addEventListener("click", async () => {
             if (visualBatchRunning) return;
+            if (window.location.protocol === "file:") {
+                showToast("请通过 https://rlwarehouse.vercel.app 访问", "error");
+                return;
+            }
             const apiKey = geminiKeyInput.value.trim() || getSavedGeminiKey();
             if (!apiKey) {
                 showToast("请先输入并保存 Gemini API Key", "warning");
@@ -5944,7 +6029,7 @@ service firebase.storage {
             const item = deletedProducts.find((p) => p.id === btn.dataset.id);
             if (!item) return;
             if (btn.dataset.recycleAction === "restore") {
-                await update(dbRef(db, `products/${item.id}`), { isDeleted: false, deletedAt: null, deletedBy: null, updatedAt: Date.now() });
+                await update(dbRef(db, `products/${item.id}`), { isDeleted: false, deleted: null, deletedAt: null, deletedBy: null, mergedIntoId: null, mergedIntoSku: null, updatedAt: Date.now() });
                 showToast(`已恢复「${item.name}」至主看板`);
             } else if (btn.dataset.recycleAction === "purge") {
                 openDeleteModal(item, "permanent");
@@ -6073,7 +6158,7 @@ service firebase.storage {
                     return false;
                 }
                 if (!kw) return true;
-                const haystack = [item.name, item.sku, item.location, item.operator, item.note, item.costBasis, item.ocrKeywords, item.visualSearchTokens]
+                const haystack = [item.name, item.sku, item.aliasSkusText, item.location, item.operator, item.note, item.costBasis, item.ocrKeywords, item.visualSearchTokens]
                     .filter(Boolean).join(" ").toLowerCase();
                 return haystack.includes(kw);
             });
@@ -6329,7 +6414,7 @@ service firebase.storage {
                 if (instockChannelFilter === "SEA_ONLY" && !(s > 0 && a === 0)) return false;
                 if (instockChannelFilter === "BOTH" && !(a > 0 && s > 0)) return false;
                 if (!kw) return true;
-                const hay = [item.name, item.sku, item.location, item.operator, item.note, item.ocrKeywords, item.visualSearchTokens]
+                const hay = [item.name, item.sku, item.aliasSkusText, item.location, item.operator, item.note, item.ocrKeywords, item.visualSearchTokens]
                     .filter(Boolean).join(" ").toLowerCase();
                 return hay.includes(kw);
             });
