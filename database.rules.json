@@ -3,7 +3,12 @@
     "products": {
       ".read": true,
       ".write": true,
-      ".indexOn": ["createdAt", "status", "isDeleted"]
+      ".indexOn": ["createdAt", "status", "isDeleted", "sku", "pricingMode"]
+    },
+    "inbound_batches": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["createdAt", "submittedAt", "status", "channel", "productId"]
     },
     "settings": {
       ".read": true,
