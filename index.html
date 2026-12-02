@@ -40,6 +40,8 @@
     <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
     <!-- SheetJS Excel 解析库 -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+    <!-- JSZip：用于低内存按需解压 .xlsx 内嵌原图 -->
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 
     <style>
         /* 隐藏横向滚动条但保留滚动能力 */
@@ -578,8 +580,8 @@
                             <i class="fa-solid fa-file-import text-base"></i>
                         </div>
                         <div>
-                            <h3 id="import-modal-title" class="text-base font-bold text-slate-900">历史 Excel + 照片文件夹批量导入</h3>
-                            <p class="text-[11px] text-slate-400">自动匹配「有图商品」与「照片明细」、去重压缩（≤1000px / 0.72）并并发上传</p>
+                            <h3 id="import-modal-title" class="text-base font-bold text-slate-900">历史 Excel 批量导入（支持直读内嵌原图）</h3>
+                            <p class="text-[11px] text-slate-400">自动解压提取 .xlsx 单元格内嵌多角度图片（600MB 低内存流式压缩 ≤1000px / 0.72）</p>
                         </div>
                     </div>
                     <button id="close-import-btn" type="button" aria-label="关闭导入向导"
@@ -610,17 +612,17 @@
 
                         <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
                             <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-slate-800">2. 选择「照片原件」文件夹</span>
-                                <span id="import-folder-status" class="text-[11px] text-slate-400">未选择</span>
+                                <span class="text-xs font-bold text-slate-800">2. 照片文件夹 <span class="text-slate-400 font-normal">(可选兜底)</span></span>
+                                <span id="import-folder-status" class="text-[11px] text-slate-400">按需选择</span>
                             </div>
                             <input id="import-folder-input" type="file" webkitdirectory directory multiple class="hidden">
                             <button id="choose-folder-btn" type="button"
                                 class="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-blue-50 hover:border-blue-300 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
                                 <i class="fa-solid fa-folder-open text-amber-500"></i>
-                                <span id="choose-folder-label" class="truncate">选择本地照片文件夹</span>
+                                <span id="choose-folder-label" class="truncate">可选：补充本地照片文件夹</span>
                             </button>
-                            <p class="text-[10px] text-slate-400 leading-relaxed">
-                                按文件名自动匹配照片明细并去重上传至 Firebase Storage
+                            <p id="import-folder-hint" class="text-[10px] text-slate-400 leading-relaxed">
+                                若 Excel 已内嵌图片则无需选择此项，直接点击「开始批量导入」即可
                             </p>
                         </div>
                     </div>
@@ -651,13 +653,17 @@
 
                     <!-- 解析与匹配预览汇总 -->
                     <div id="import-summary-box" class="hidden rounded-2xl border border-blue-200/80 bg-blue-50/50 p-3.5 space-y-2.5">
+                        <div id="import-embedded-banner" class="hidden px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-600 flex-shrink-0"></i>
+                            <span id="import-embedded-banner-text"></span>
+                        </div>
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                             <div class="bg-white rounded-xl p-2 border border-blue-100">
                                 <p class="text-[10px] text-slate-400">待导入商品</p>
                                 <p id="imp-stat-products" class="text-base font-extrabold text-slate-900 tabular-nums">0</p>
                             </div>
                             <div class="bg-white rounded-xl p-2 border border-blue-100">
-                                <p class="text-[10px] text-slate-400">匹配照片引用</p>
+                                <p class="text-[10px] text-slate-400">已识别照片</p>
                                 <p id="imp-stat-matched" class="text-base font-extrabold text-emerald-600 tabular-nums">0</p>
                             </div>
                             <div class="bg-white rounded-xl p-2 border border-blue-100">
@@ -1174,11 +1180,15 @@ service firebase.storage {
         const qtySnapshotBeforeEdit = new Map();
 
         // 批量导入向导状态
+        let activeImportZip = null;        // 当前 .xlsx 的 JSZip 轻量索引对象（不提前解压 xl/media，避免 600MB OOM）
+        let embeddedImagesByRow = new Map(); // 0-based row -> [{ row, col, mediaPath }]
+        let embeddedImageTotalCount = 0;
         let parsedExcelProducts = [];      // 解析出的商品数组
-        let folderFileMap = new Map();     // 规范化路径/文件名 -> File
-        let importPlan = null;             // { products, uniqueFileTasks, missingRefs }
+        let folderFileMap = new Map();     // 规范化路径/文件名 -> File（可选兜底）
+        let importPlan = null;             // { products, uniqueFileTasks, matchedCount, missingCount, embeddedMatchedCount }
         let importRunning = false;
         let uploadedHashCache = new Map(); // contentHash -> { url, storagePath }
+        let importFileKeyToHash = new Map(); // fileKey -> contentHash（跨重试轮次持久化，确保重试时不丢失已成功图片）
         let lastImportFailures = [];       // [{ type: 'image'|'product', label, error, payload }]
 
         // ==================== DOM 引用 ====================
@@ -1271,10 +1281,13 @@ service firebase.storage {
         const chooseFolderBtn = document.getElementById("choose-folder-btn");
         const chooseFolderLabel = document.getElementById("choose-folder-label");
         const importFolderStatus = document.getElementById("import-folder-status");
+        const importFolderHint = document.getElementById("import-folder-hint");
         const importDefaultStatus = document.getElementById("import-default-status");
         const importDefaultLocation = document.getElementById("import-default-location");
         const importDefaultOperator = document.getElementById("import-default-operator");
         const importSummaryBox = document.getElementById("import-summary-box");
+        const importEmbeddedBanner = document.getElementById("import-embedded-banner");
+        const importEmbeddedBannerText = document.getElementById("import-embedded-banner-text");
         const impStatProducts = document.getElementById("imp-stat-products");
         const impStatMatched = document.getElementById("imp-stat-matched");
         const impStatUnique = document.getElementById("imp-stat-unique");
@@ -2185,7 +2198,7 @@ service firebase.storage {
             }
         });
 
-        // ==================== 历史 Excel + 照片原件文件夹 批量导入系统 ====================
+        // ==================== 历史 Excel（直读内嵌原图）+ 可选照片文件夹 批量导入系统 ====================
         function normalizeHeaderKey(str) {
             return String(str || "").replace(/[\s\u3000（）()\/／_-]/g, "").toLowerCase();
         }
@@ -2198,6 +2211,205 @@ service firebase.storage {
             const norm = normalizePathKey(pathStr);
             const idx = norm.lastIndexOf("/");
             return idx >= 0 ? norm.slice(idx + 1) : norm;
+        }
+
+        // OOXML 相对路径解析（如 xl/worksheets/sheet1.xml + ../drawings/drawing1.xml -> xl/drawings/drawing1.xml）
+        function resolveZipTargetPath(baseFilePath, target) {
+            let cleanTarget = String(target || "").replace(/\\/g, "/").trim();
+            try { cleanTarget = decodeURIComponent(cleanTarget); } catch (_) {}
+            if (!cleanTarget) return "";
+
+            if (cleanTarget.startsWith("/")) {
+                return cleanTarget.replace(/^\/+/, "");
+            }
+
+            const baseParts = String(baseFilePath || "").replace(/\\/g, "/").split("/");
+            baseParts.pop(); // 去掉文件名保留目录
+            const relParts = cleanTarget.split("/");
+            const stack = [...baseParts.filter(Boolean)];
+
+            for (const part of relParts) {
+                if (!part || part === ".") continue;
+                if (part === "..") stack.pop();
+                else stack.push(part);
+            }
+            return stack.join("/");
+        }
+
+        function getRelsPathFor(xmlPath) {
+            const norm = String(xmlPath || "").replace(/\\/g, "/");
+            const slash = norm.lastIndexOf("/");
+            if (slash < 0) return `_rels/${norm}.rels`;
+            return `${norm.slice(0, slash)}/_rels/${norm.slice(slash + 1)}.rels`;
+        }
+
+        function findZipEntry(zip, targetPath) {
+            if (!zip || !targetPath) return null;
+            const exact = zip.file(targetPath);
+            if (exact) return exact;
+            const lower = targetPath.toLowerCase();
+            for (const name of Object.keys(zip.files)) {
+                if (!zip.files[name].dir && name.toLowerCase() === lower) {
+                    return zip.files[name];
+                }
+            }
+            return null;
+        }
+
+        function parseXmlString(xmlText) {
+            const parser = new DOMParser();
+            return parser.parseFromString(xmlText, "application/xml");
+        }
+
+        function parseRelsMap(relsXmlText, ownerXmlPath) {
+            const map = new Map();
+            if (!relsXmlText) return map;
+            const doc = parseXmlString(relsXmlText);
+            const relNodes = doc.getElementsByTagNameNS("*", "Relationship");
+            for (const node of relNodes) {
+                const id = node.getAttribute("Id");
+                const target = node.getAttribute("Target");
+                const type = node.getAttribute("Type") || "";
+                const targetMode = node.getAttribute("TargetMode") || "";
+                if (!id || !target || targetMode.toLowerCase() === "external") continue;
+                map.set(id, {
+                    target: resolveZipTargetPath(ownerXmlPath, target),
+                    type
+                });
+            }
+            return map;
+        }
+
+        function getAttrRid(node, localName) {
+            if (!node) return "";
+            return (
+                node.getAttribute(`r:${localName}`) ||
+                node.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", localName) ||
+                node.getAttribute(localName) ||
+                ""
+            );
+        }
+
+        // 低内存核心：仅提取 .xlsx 内的纯文本 XML（跳过数百 MB 的 xl/media 和 drawings）打包成微型内存 zip 交给 SheetJS
+        async function buildSlimWorkbookBytes(zip) {
+            const slimZip = new window.JSZip();
+            const entries = Object.values(zip.files);
+
+            for (const entry of entries) {
+                if (entry.dir) continue;
+                const lower = entry.name.toLowerCase();
+                // 彻底跳过图片媒体与绘图文件，防止 600MB 文件被 SheetJS 全量解压导致 OOM
+                if (
+                    lower.startsWith("xl/media/") ||
+                    lower.startsWith("xl/drawings/") ||
+                    lower.startsWith("xl/charts/") ||
+                    lower.startsWith("xl/embeddings/")
+                ) {
+                    continue;
+                }
+                const bytes = await entry.async("uint8array");
+                slimZip.file(entry.name, bytes);
+            }
+
+            return slimZip.generateAsync({ type: "uint8array", compression: "STORE" });
+        }
+
+        // 解析 .xlsx 内部「有图商品」工作表关联的 drawing*.xml，只记录每张图的 0-based (row, col) 和 xl/media 路径（不解压图片！）
+        async function extractEmbeddedImagesFromXlsxZip(zip) {
+            const byRow = new Map();
+            let totalCount = 0;
+
+            const wbEntry = findZipEntry(zip, "xl/workbook.xml");
+            const wbRelsEntry = findZipEntry(zip, "xl/_rels/workbook.xml.rels");
+            if (!wbEntry || !wbRelsEntry) {
+                return { byRow, totalCount };
+            }
+
+            const wbDoc = parseXmlString(await wbEntry.async("string"));
+            const wbRels = parseRelsMap(await wbRelsEntry.async("string"), wbEntry.name);
+
+            // 定位「有图商品」工作表对应的 sheet*.xml
+            const sheetNodes = Array.from(wbDoc.getElementsByTagNameNS("*", "sheet"));
+            let targetSheetNode = sheetNodes.find((s) => (s.getAttribute("name") || "").trim() === "有图商品");
+            if (!targetSheetNode) {
+                targetSheetNode = sheetNodes.find((s) => (s.getAttribute("name") || "").includes("有图商品"));
+            }
+            if (!targetSheetNode) {
+                return { byRow, totalCount };
+            }
+
+            const sheetRid = getAttrRid(targetSheetNode, "id");
+            const sheetRel = wbRels.get(sheetRid);
+            if (!sheetRel?.target) {
+                return { byRow, totalCount };
+            }
+
+            const sheetPath = sheetRel.target;
+            const sheetRelsEntry = findZipEntry(zip, getRelsPathFor(sheetPath));
+            if (!sheetRelsEntry) {
+                return { byRow, totalCount };
+            }
+
+            const sheetRels = parseRelsMap(await sheetRelsEntry.async("string"), sheetPath);
+            const drawingPaths = [];
+            for (const rel of sheetRels.values()) {
+                if (rel.type.toLowerCase().includes("/drawing") || rel.target.toLowerCase().includes("/drawings/")) {
+                    if (!drawingPaths.includes(rel.target)) drawingPaths.push(rel.target);
+                }
+            }
+
+            for (const drawingPath of drawingPaths) {
+                const drawingEntry = findZipEntry(zip, drawingPath);
+                const drawingRelsEntry = findZipEntry(zip, getRelsPathFor(drawingPath));
+                if (!drawingEntry || !drawingRelsEntry) continue;
+
+                const drawingRels = parseRelsMap(await drawingRelsEntry.async("string"), drawingEntry.name);
+                const drawingDoc = parseXmlString(await drawingEntry.async("string"));
+
+                const anchors = [
+                    ...Array.from(drawingDoc.getElementsByTagNameNS("*", "twoCellAnchor")),
+                    ...Array.from(drawingDoc.getElementsByTagNameNS("*", "oneCellAnchor"))
+                ];
+
+                for (const anchor of anchors) {
+                    const fromNode = anchor.getElementsByTagNameNS("*", "from")[0];
+                    if (!fromNode) continue;
+
+                    const rowNode = fromNode.getElementsByTagNameNS("*", "row")[0];
+                    const colNode = fromNode.getElementsByTagNameNS("*", "col")[0];
+                    if (!rowNode || !colNode) continue;
+
+                    const row = parseInt(rowNode.textContent, 10);
+                    const col = parseInt(colNode.textContent, 10);
+                    if (!Number.isFinite(row) || !Number.isFinite(col)) continue;
+
+                    const blipNode = anchor.getElementsByTagNameNS("*", "blip")[0];
+                    const embedRid = getAttrRid(blipNode, "embed");
+                    if (!embedRid) continue;
+
+                    const mediaRel = drawingRels.get(embedRid);
+                    if (!mediaRel?.target) continue;
+
+                    const mediaEntry = findZipEntry(zip, mediaRel.target);
+                    if (!mediaEntry) continue;
+
+                    if (!byRow.has(row)) byRow.set(row, []);
+                    byRow.get(row).push({
+                        row,
+                        col,
+                        mediaPath: mediaEntry.name
+                    });
+                    totalCount += 1;
+                }
+            }
+
+            // 每一行按列号 col 从左到右排序（对应照片 1 ~ 照片 16）
+            for (const [r, arr] of byRow.entries()) {
+                arr.sort((a, b) => a.col - b.col);
+                byRow.set(r, arr);
+            }
+
+            return { byRow, totalCount };
         }
 
         function findHeaderRowIndex(rows, preferredIndex, requiredKeywords) {
@@ -2215,11 +2427,17 @@ service firebase.storage {
             return preferredIndex;
         }
 
-        function parseHistoryWorkbook(arrayBuffer) {
+        function parseHistoryWorkbook(workbookBytes) {
             if (typeof window.XLSX === "undefined") {
                 throw new Error("Excel 解析库仍在加载中，请稍候再试");
             }
-            const wb = window.XLSX.read(arrayBuffer, { type: "array" });
+            const wb = window.XLSX.read(workbookBytes, {
+                type: "array",
+                cellStyles: false,
+                cellFormula: false,
+                cellHTML: false
+            });
+
             const findSheet = (targetName) => {
                 const exact = wb.SheetNames.find((n) => n.trim() === targetName);
                 if (exact) return wb.Sheets[exact];
@@ -2232,9 +2450,13 @@ service firebase.storage {
                 throw new Error(`未找到「有图商品」工作表（当前包含：${wb.SheetNames.join("、")}）`);
             }
 
+            const sheetRange = window.XLSX.utils.decode_range(prodSheet["!ref"] || "A1");
+            const rowOffset = sheetRange.s.r || 0;
             const prodRows = window.XLSX.utils.sheet_to_json(prodSheet, { header: 1, defval: "" });
-            // 优先第 4 行（索引 3）作为表头
-            const prodHeaderIdx = findHeaderRowIndex(prodRows, 3, ["行号", "商品名称"]);
+
+            // 优先第 4 行（0-based row 3）作为表头
+            const preferredArrIdx = Math.max(0, 3 - rowOffset);
+            const prodHeaderIdx = findHeaderRowIndex(prodRows, preferredArrIdx, ["行号", "商品名称"]);
             const prodHeaders = (prodRows[prodHeaderIdx] || []).map(normalizeHeaderKey);
 
             const colIndex = (candidates) => {
@@ -2267,7 +2489,8 @@ service firebase.storage {
                 if (!Array.isArray(row)) continue;
                 const name = String(row[idxName] ?? "").trim();
                 const sku = idxSku >= 0 ? String(row[idxSku] ?? "").trim() : "";
-                const rowNo = idxRowNo >= 0 ? String(row[idxRowNo] ?? "").trim() : String(r + 1);
+                const sheetRowIndex = r + rowOffset; // 真实 0-based Excel 行号（第 5 行 = 4）
+                const rowNo = idxRowNo >= 0 ? String(row[idxRowNo] ?? "").trim() : String(sheetRowIndex + 1);
                 if (!name && !sku) continue;
 
                 const boxQty = Math.max(1, parseInt(idxBoxQty >= 0 ? row[idxBoxQty] : 1, 10) || 1);
@@ -2278,7 +2501,6 @@ service firebase.storage {
                 let airCost = idxAirCost >= 0 ? parseOptionalNumber(row[idxAirCost]) : null;
                 let seaCost = idxSeaCost >= 0 ? parseOptionalNumber(row[idxSeaCost]) : null;
 
-                // 根据「成本口径」智能映射「当前单件成本（美元）」至空运/海运/目录成本
                 if (curCost !== null) {
                     if (/空运/i.test(costBasis) && airCost === null) {
                         airCost = curCost;
@@ -2287,17 +2509,14 @@ service firebase.storage {
                     } else if (/目录/i.test(costBasis) && catalogCost === null) {
                         catalogCost = curCost;
                     } else if (airCost === null && seaCost === null) {
-                        // 其他口径（如当前批次单价），若无目录价则填目录，否则优先保留在空运列并注明原口径
-                        if (catalogCost === null) {
-                            catalogCost = curCost;
-                        } else if (Math.abs(curCost - catalogCost) > 1e-6) {
-                            airCost = curCost;
-                        }
+                        if (catalogCost === null) catalogCost = curCost;
+                        else if (Math.abs(curCost - catalogCost) > 1e-6) airCost = curCost;
                     }
                 }
 
                 products.push({
                     rowNo,
+                    sheetRowIndex,
                     name: name || sku,
                     sku,
                     boxQty,
@@ -2311,12 +2530,12 @@ service firebase.storage {
                 });
             }
 
-            // 解析「照片明细」表
+            // 解析「照片明细」表（用于优先复用角度/类别标签，以及作为外部文件夹模式的文件名索引）
             const photoSheet = findSheet("照片明细");
             const photoMapByRowNo = new Map();
             if (photoSheet) {
                 const photoRows = window.XLSX.utils.sheet_to_json(photoSheet, { header: 1, defval: "" });
-                const phIdx = findHeaderRowIndex(photoRows, 0, ["行号", "照片文件"]);
+                const phIdx = findHeaderRowIndex(photoRows, 0, ["行号"]);
                 const phHeaders = (photoRows[phIdx] || []).map(normalizeHeaderKey);
                 const pCol = (cands) => {
                     for (const c of cands) {
@@ -2334,11 +2553,11 @@ service firebase.storage {
                     const row = photoRows[r];
                     if (!Array.isArray(row)) continue;
                     const rn = pRowNo >= 0 ? String(row[pRowNo] ?? "").trim() : "";
+                    if (!rn) continue;
                     const filePath = pFile >= 0 ? String(row[pFile] ?? "").trim() : "";
-                    if (!rn || !filePath) continue;
-
                     const orderVal = pOrder >= 0 ? (Number(row[pOrder]) || r) : r;
                     const tagVal = pTag >= 0 ? String(row[pTag] ?? "").trim() : "";
+                    if (!filePath && !tagVal) continue;
 
                     if (!photoMapByRowNo.has(rn)) photoMapByRowNo.set(rn, []);
                     photoMapByRowNo.get(rn).push({
@@ -2349,13 +2568,12 @@ service firebase.storage {
                 }
             }
 
-            // 关联商品与照片明细（按照片顺序升序，单品最多 16 张）
             for (const prod of products) {
                 const refs = photoMapByRowNo.get(prod.rowNo) || [];
                 refs.sort((a, b) => a.order - b.order);
                 prod.photoRefs = refs.slice(0, MAX_IMAGES_PER_PRODUCT).map((ref, idx) => ({
                     ...ref,
-                    tag: ref.tag || ANGLE_TAGS[idx] || `角度 ${idx + 1}`
+                    tag: ref.tag || `角度 ${idx + 1}`
                 }));
             }
 
@@ -2363,6 +2581,7 @@ service firebase.storage {
         }
 
         function matchLocalPhotoFile(filePath) {
+            if (!filePath) return null;
             const norm = normalizePathKey(filePath);
             if (folderFileMap.has(norm)) return folderFileMap.get(norm);
             const base = getBaseFileName(norm);
@@ -2374,29 +2593,69 @@ service firebase.storage {
             if (parsedExcelProducts.length === 0) {
                 importPlan = null;
                 importSummaryBox.classList.add("hidden");
+                importEmbeddedBanner.classList.add("hidden");
                 startImportBtn.disabled = true;
                 return;
             }
 
             let matchedCount = 0;
+            let embeddedMatchedCount = 0;
+            let folderMatchedCount = 0;
             let missingCount = 0;
-            const uniqueFilesMap = new Map(); // fileKey -> File
+            const uniqueTasksMap = new Map(); // fileKey -> { kind, fileKey, mediaPath?, file?, displayName }
             const missingSamples = [];
 
             const plannedProducts = parsedExcelProducts.map((prod) => {
+                // 1. 优先使用从 .xlsx 内嵌 drawing*.xml 精准按 0-based row 提取的图片（按 col 从左到右排序）
+                const rowEmbedded = embeddedImagesByRow.get(prod.sheetRowIndex) || [];
+                if (rowEmbedded.length > 0 && activeImportZip) {
+                    const resolvedRefs = rowEmbedded.slice(0, MAX_IMAGES_PER_PRODUCT).map((emb, idx) => {
+                        // 优先复用「照片明细」中对应顺序的「角度／类别」，无则按「角度 1」「角度 2」命名
+                        const detailTag = prod.photoRefs[idx]?.tag || "";
+                        const tag = detailTag || `角度 ${idx + 1}`;
+                        const fileKey = `zip::${emb.mediaPath}`;
+                        matchedCount += 1;
+                        embeddedMatchedCount += 1;
+
+                        if (!uniqueTasksMap.has(fileKey)) {
+                            uniqueTasksMap.set(fileKey, {
+                                kind: "embedded",
+                                fileKey,
+                                mediaPath: emb.mediaPath,
+                                displayName: getBaseFileName(emb.mediaPath)
+                            });
+                        }
+
+                        return {
+                            tag,
+                            fileKey,
+                            source: "embedded",
+                            mediaPath: emb.mediaPath
+                        };
+                    });
+                    return { ...prod, resolvedRefs };
+                }
+
+                // 2. 兜底模式：若该行无内嵌图，按「照片明细」路径匹配可选本地照片文件夹
                 const resolvedRefs = prod.photoRefs.map((ref) => {
                     const localFile = matchLocalPhotoFile(ref.filePath);
                     if (localFile) {
                         matchedCount += 1;
-                        const fileKey = `${localFile.name}__${localFile.size}__${localFile.lastModified}`;
-                        if (!uniqueFilesMap.has(fileKey)) {
-                            uniqueFilesMap.set(fileKey, localFile);
+                        folderMatchedCount += 1;
+                        const fileKey = `local::${localFile.name}__${localFile.size}__${localFile.lastModified}`;
+                        if (!uniqueTasksMap.has(fileKey)) {
+                            uniqueTasksMap.set(fileKey, {
+                                kind: "local",
+                                fileKey,
+                                file: localFile,
+                                displayName: localFile.name
+                            });
                         }
-                        return { ...ref, file: localFile, fileKey };
+                        return { ...ref, fileKey, source: "local", file: localFile };
                     } else {
                         missingCount += 1;
-                        if (missingSamples.length < 5) missingSamples.push(getBaseFileName(ref.filePath));
-                        return { ...ref, file: null, fileKey: "" };
+                        if (missingSamples.length < 5) missingSamples.push(getBaseFileName(ref.filePath || "未命名"));
+                        return { ...ref, fileKey: "", source: "missing", file: null };
                     }
                 });
                 return { ...prod, resolvedRefs };
@@ -2404,8 +2663,10 @@ service firebase.storage {
 
             importPlan = {
                 products: plannedProducts,
-                uniqueFileTasks: Array.from(uniqueFilesMap.entries()).map(([fileKey, file]) => ({ fileKey, file })),
+                uniqueFileTasks: Array.from(uniqueTasksMap.values()),
                 matchedCount,
+                embeddedMatchedCount,
+                folderMatchedCount,
                 missingCount
             };
 
@@ -2414,12 +2675,27 @@ service firebase.storage {
             impStatUnique.textContent = String(importPlan.uniqueFileTasks.length);
             impStatMissing.textContent = String(missingCount);
 
-            if (folderFileMap.size === 0 && (matchedCount + missingCount) > 0) {
-                importPreviewNote.textContent = "已解析 Excel 商品清单，请继续选择本地「照片原件」文件夹以自动匹配照片（若暂不选照片也可直接导入纯商品信息）。";
-            } else if (missingCount > 0) {
-                importPreviewNote.textContent = `匹配完成！去重后仅需上传 ${importPlan.uniqueFileTasks.length} 张唯一原图；有 ${missingCount} 条照片未在文件夹中找到（例如：${missingSamples.join("、")}），将自动跳过缺失图。`;
+            if (embeddedMatchedCount > 0) {
+                importEmbeddedBanner.classList.remove("hidden");
+                importEmbeddedBannerText.textContent = `已从 Excel 内嵌识别到 ${embeddedMatchedCount} 张图片（去重后 ${importPlan.uniqueFileTasks.length} 张唯一原图），无需选择文件夹即可直接导入！`;
+                importFolderStatus.textContent = folderFileMap.size > 0 ? `已补充 ${folderFileMap.size} 项` : "无需选择";
+                importFolderStatus.className = "text-[11px] text-emerald-600 font-semibold";
+                importFolderHint.textContent = "已自动启用 Excel 内嵌原图流式提取模式，无需额外选择本地文件夹";
             } else {
-                importPreviewNote.textContent = `全部匹配就绪！共 ${plannedProducts.length} 件商品，${matchedCount} 条照片引用去重后仅需上传 ${importPlan.uniqueFileTasks.length} 张原图（长边压缩 ≤ 1000px，JPEG 0.72）。`;
+                importEmbeddedBanner.classList.add("hidden");
+                importFolderHint.textContent = "当前 Excel 未检测到内嵌图片，请选择本地「照片原件」文件夹进行文件名匹配";
+            }
+
+            if (embeddedMatchedCount > 0 && missingCount === 0) {
+                importPreviewNote.textContent = `就绪！共 ${plannedProducts.length} 件商品，将按需流式解压内嵌图（每次 4 并发、长边 ≤ 1000px、JPEG 0.72），上传完即释放内存，600MB 大文件亦安全稳定。`;
+            } else if (embeddedMatchedCount > 0 && missingCount > 0) {
+                importPreviewNote.textContent = `已从 Excel 内嵌提取 ${embeddedMatchedCount} 张图片，另有 ${missingCount} 条外链照片未匹配（若需补全可额外选择本地文件夹，否则直接开始导入）。`;
+            } else if (folderFileMap.size === 0 && missingCount > 0) {
+                importPreviewNote.textContent = "未检测到 Excel 内嵌图，请继续选择本地「照片原件」文件夹以按文件名匹配照片（若不选也可直接导入纯商品信息）。";
+            } else if (missingCount > 0) {
+                importPreviewNote.textContent = `匹配完成！去重后仅需上传 ${importPlan.uniqueFileTasks.length} 张唯一原图；有 ${missingCount} 条照片未找到（例如：${missingSamples.join("、")}），将自动跳过缺失图。`;
+            } else {
+                importPreviewNote.textContent = `全部匹配就绪！共 ${plannedProducts.length} 件商品，${matchedCount} 张照片去重后仅需上传 ${importPlan.uniqueFileTasks.length} 张原图（长边压缩 ≤ 1000px，JPEG 0.72）。`;
             }
 
             importSummaryBox.classList.remove("hidden");
@@ -2427,22 +2703,20 @@ service firebase.storage {
             startImportBtn.disabled = false;
         }
 
-        async function computeFileContentHash(file) {
+        async function computeBlobContentHash(blob, fallbackName = "img") {
             if (window.crypto?.subtle) {
                 try {
-                    const buf = await file.arrayBuffer();
+                    const buf = await blob.arrayBuffer();
                     const digest = await window.crypto.subtle.digest("SHA-256", buf);
                     return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
                 } catch (_) {}
             }
-            return `${file.name.toLowerCase().replace(/[^a-z0-9]/g, "")}_${file.size}_${file.lastModified}`;
+            return `${String(fallbackName).toLowerCase().replace(/[^a-z0-9]/g, "")}_${blob.size}`;
         }
 
-        // Storage 写入权限探针（严禁在 Storage 未开通时把海量图塞进 RTDB）
         async function verifyStorageWritableForBatch() {
             const probePath = `products/_probe_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.jpg`;
             const probeRef = storageRef(storage, probePath);
-            // 构造最小有效 1x1 JPEG 二进制以符合 image/* 规则校验
             const tinyCanvas = document.createElement("canvas");
             tinyCanvas.width = 2;
             tinyCanvas.height = 2;
@@ -2454,12 +2728,10 @@ service firebase.storage {
             );
 
             await Promise.race([uploadPromise, timeoutPromise]);
-            // 清理探针文件
             deleteObject(probeRef).catch(() => {});
             return true;
         }
 
-        // 并发池工具
         async function runWithConcurrency(items, concurrency, worker) {
             let cursor = 0;
             const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
@@ -2506,7 +2778,6 @@ service firebase.storage {
             const productsToWrite = retryOnly
                 ? (() => {
                     const failedProdSet = new Set(lastImportFailures.filter((f) => f.type === "product").map((f) => f.payload));
-                    // 同时包含那些关联了本次重试图片的商品
                     const retryFileKeys = new Set(tasksToUpload.map((t) => t.fileKey));
                     importPlan.products.forEach((p) => {
                         if (p.resolvedRefs.some((r) => retryFileKeys.has(r.fileKey))) failedProdSet.add(p);
@@ -2516,7 +2787,6 @@ service firebase.storage {
                 : importPlan.products;
 
             const newFailures = [];
-            const fileKeyToHash = new Map();
 
             try {
                 // 步骤 1：若有图片需要上传，强制预检 Firebase Storage 权限
@@ -2536,13 +2806,13 @@ service firebase.storage {
                     }
                 }
 
-                // 步骤 2：计算内容哈希并去重并发压缩上传（并发数 4）
+                // 步骤 2：流式按需解压（仅同时持有 4 张图片在内存）→ SHA-256 去重 → Canvas 压缩 → 上传 Storage
                 const totalFiles = tasksToUpload.length;
                 let processedFiles = 0;
                 let skippedDupes = 0;
 
                 importProgressStage.textContent = totalFiles > 0
-                    ? `正在压缩并并发上传原图（每次 ${IMPORT_CONCURRENCY} 张，长边 ≤ 1000px）...`
+                    ? `正在流式解压、压缩并并发上传原图（每次 ${IMPORT_CONCURRENCY} 张，长边 ≤ 1000px）...`
                     : "无匹配图片，准备写入商品记录...";
                 importProgressImages.textContent = `已上传图片：0 / ${totalFiles}`;
                 importProgressItems.textContent = `已写入商品：0 / ${productsToWrite.length}`;
@@ -2551,9 +2821,19 @@ service firebase.storage {
                     const inFlightHashUploads = new Map();
 
                     await runWithConcurrency(tasksToUpload, IMPORT_CONCURRENCY, async (task) => {
+                        let rawBlob = null;
                         try {
-                            const contentHash = await computeFileContentHash(task.file);
-                            fileKeyToHash.set(task.fileKey, contentHash);
+                            // 关键防 OOM：仅在此刻才从 600MB zip 按需提取当前单张图片的 Blob，处理完立即置空释放！
+                            if (task.kind === "embedded") {
+                                const entry = activeImportZip ? findZipEntry(activeImportZip, task.mediaPath) : null;
+                                if (!entry) throw new Error("未在压缩包内找到对应图片文件");
+                                rawBlob = await entry.async("blob");
+                            } else {
+                                rawBlob = task.file;
+                            }
+
+                            const contentHash = await computeBlobContentHash(rawBlob, task.displayName);
+                            importFileKeyToHash.set(task.fileKey, contentHash);
 
                             if (uploadedHashCache.has(contentHash)) {
                                 skippedDupes += 1;
@@ -2561,10 +2841,11 @@ service firebase.storage {
                                 skippedDupes += 1;
                                 await inFlightHashUploads.get(contentHash);
                             } else {
+                                const blobForCompress = rawBlob;
                                 const uploadPromise = (async () => {
-                                    const { blob } = await compressImageFile(task.file, IMPORT_MAX_DIM, IMPORT_JPEG_QUALITY);
+                                    const compressed = await compressImageFile(blobForCompress, IMPORT_MAX_DIM, IMPORT_JPEG_QUALITY);
                                     const safeExtName = `import_${contentHash}.jpg`;
-                                    const uploaded = await uploadPhotoToStorage(blob, null, safeExtName);
+                                    const uploaded = await uploadPhotoToStorage(compressed.blob, null, safeExtName);
                                     uploadedHashCache.set(contentHash, {
                                         url: uploaded.downloadUrl,
                                         storagePath: uploaded.storagePath
@@ -2578,14 +2859,15 @@ service firebase.storage {
                                 }
                             }
                         } catch (err) {
-                            console.error(`图片上传失败 (${task.file.name}):`, err);
+                            console.error(`图片上传失败 (${task.displayName}):`, err);
                             newFailures.push({
                                 type: "image",
-                                label: task.file.name,
+                                label: task.displayName,
                                 error: err?.code || err?.message || "上传失败",
                                 payload: task
                             });
                         } finally {
+                            rawBlob = null; // 主动解除引用便于浏览器及时 GC
                             processedFiles += 1;
                             const pct = Math.min(80, Math.round((processedFiles / totalFiles) * 80));
                             importProgressBar.style.width = `${pct}%`;
@@ -2605,8 +2887,7 @@ service firebase.storage {
                         const images = [];
                         for (const ref of prod.resolvedRefs) {
                             if (!ref.fileKey) continue;
-                            let h = fileKeyToHash.get(ref.fileKey);
-                            if (!h && ref.file) h = await computeFileContentHash(ref.file);
+                            const h = importFileKeyToHash.get(ref.fileKey);
                             const cached = h ? uploadedHashCache.get(h) : null;
                             if (cached) {
                                 images.push({
@@ -2617,7 +2898,6 @@ service firebase.storage {
                             }
                         }
 
-                        // 保持 Excel 行序（行号靠前的更晚时间戳或顺序排列）
                         const ts = baseNow - idx * 10;
                         const recordPayload = {
                             name: prod.name,
@@ -2715,19 +2995,61 @@ service firebase.storage {
         importExcelInput.addEventListener("change", async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+
+            // 先释放上一次的大文件 zip 引用与映射缓存
+            activeImportZip = null;
+            embeddedImagesByRow = new Map();
+            embeddedImageTotalCount = 0;
+            importFileKeyToHash = new Map();
+            parsedExcelProducts = [];
+            lastImportFailures = [];
+            renderImportFailures();
+            startImportBtn.disabled = true;
+
             try {
-                chooseExcelLabel.textContent = file.name;
-                importExcelStatus.textContent = "解析中...";
-                const buf = await file.arrayBuffer();
-                parsedExcelProducts = parseHistoryWorkbook(buf);
-                importExcelStatus.textContent = `已解析 ${parsedExcelProducts.length} 条`;
+                chooseExcelLabel.textContent = `${file.name} (${formatFileSize(file.size)})`;
+                importExcelStatus.className = "text-[11px] text-blue-600 font-semibold";
+                const isXlsxZip = /\.xlsx$/i.test(file.name);
+
+                if (isXlsxZip && typeof window.JSZip !== "undefined") {
+                    // 低内存流式打开 600MB .xlsx：JSZip 直接按目录索引读取，不把 xl/media 解压进内存
+                    importExcelStatus.textContent = "建立索引中...";
+                    const zip = await window.JSZip.loadAsync(file);
+                    activeImportZip = zip;
+
+                    // 1. 解析 drawing*.xml 提取内嵌图片路径与 (row, col) 坐标
+                    importExcelStatus.textContent = "扫描内嵌图...";
+                    const extracted = await extractEmbeddedImagesFromXlsxZip(zip);
+                    embeddedImagesByRow = extracted.byRow;
+                    embeddedImageTotalCount = extracted.totalCount;
+
+                    // 2. 剔除 xl/media 后生成极轻量虚拟 zip 给 SheetJS 解析表格字段（毫秒级、极低内存）
+                    importExcelStatus.textContent = "解析表格中...";
+                    const slimBytes = await buildSlimWorkbookBytes(zip);
+                    parsedExcelProducts = parseHistoryWorkbook(slimBytes);
+                } else {
+                    // 兼容旧版 .xls 二进制格式
+                    importExcelStatus.textContent = "解析表格中...";
+                    const buf = await file.arrayBuffer();
+                    parsedExcelProducts = parseHistoryWorkbook(new Uint8Array(buf));
+                }
+
+                importExcelStatus.textContent = embeddedImageTotalCount > 0
+                    ? `${parsedExcelProducts.length} 条 · 内嵌 ${embeddedImageTotalCount} 图`
+                    : `已解析 ${parsedExcelProducts.length} 条`;
                 importExcelStatus.className = "text-[11px] text-emerald-600 font-semibold";
-                lastImportFailures = [];
-                renderImportFailures();
+
                 rebuildImportPlan();
-                showToast(`已解析 Excel：共 ${parsedExcelProducts.length} 件商品`);
+                if (embeddedImageTotalCount > 0) {
+                    showToast(`已解析 ${parsedExcelProducts.length} 件商品，并从 Excel 内嵌识别到 ${importPlan?.embeddedMatchedCount || embeddedImageTotalCount} 张照片！`);
+                } else {
+                    showToast(`已解析 Excel：共 ${parsedExcelProducts.length} 件商品`);
+                }
             } catch (err) {
                 console.error("解析 Excel 失败:", err);
+                activeImportZip = null;
+                embeddedImagesByRow = new Map();
+                embeddedImageTotalCount = 0;
                 parsedExcelProducts = [];
                 importExcelStatus.textContent = "解析失败";
                 importExcelStatus.className = "text-[11px] text-rose-600 font-semibold";
