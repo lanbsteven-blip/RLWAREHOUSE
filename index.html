@@ -887,6 +887,27 @@
                         </div>
                     </div>
 
+                    <!-- 直播审单端 (RLLiveProfit) 参与状态切换（异常品待审核） -->
+                    <div id="modal-live-review-box" class="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                                <input id="field-pending-review" type="checkbox" class="w-4 h-4 accent-rose-600 rounded cursor-pointer">
+                                <span>异常品待审核（暂停参与直播审单）</span>
+                            </label>
+                            <span id="field-live-sync-pill" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold whitespace-nowrap">
+                                ✅ 正常参与直播审单
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">
+                            勾选后将写入 <code class="font-mono text-rose-700">reviewStatus: "pending"</code> 与 <code class="font-mono text-rose-700">excludeFromLive: true</code>，自动转入「待审核」且直播审单端（RLLiveProfit）将自动屏蔽该商品；取消勾选并保存即恢复正常底库。
+                        </p>
+                        <div id="field-review-reason-wrap" class="hidden">
+                            <input id="field-review-reason" type="text" maxlength="120"
+                                placeholder="异常原因或审核备注（选填，如：价格存疑 / 图片有误 / 箱规待核）"
+                                class="w-full px-3 py-2 bg-white border border-rose-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/25 focus:border-rose-400 transition">
+                        </div>
+                    </div>
+
                     <!-- 操作人 & 备注 -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -1796,7 +1817,23 @@ service firebase.storage {
                         <div id="vi-log-box" class="hidden max-h-28 overflow-y-auto rounded-xl bg-slate-900 text-emerald-300 p-2.5 text-[11px] font-mono space-y-0.5"></div>
                     </section>
 
-                    <!-- 模块 B：团队访问口令修改 -->
+                    <!-- 模块 B：直播审单端 (RLLiveProfit) 审核字段一次性对齐 -->
+                    <section class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h4 class="text-sm font-bold text-emerald-950">📡 直播审单端审核字段对齐（RLLiveProfit 同步）</h4>
+                            <span id="live-align-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold tabular-nums">检测中</span>
+                        </div>
+                        <p id="live-align-summary" class="text-[11px] text-slate-600 leading-relaxed">
+                            统一维护 <code class="font-mono text-emerald-800">reviewStatus</code>（approved/pending）与 <code class="font-mono text-emerald-800">excludeFromLive</code>（布尔值），确保异常待审核与回收站商品自动从直播审单端屏蔽。
+                        </p>
+                        <button id="run-live-align-btn" type="button"
+                            class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
+                            <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                            <span>预览受影响数量并一键对齐云端字段</span>
+                        </button>
+                    </section>
+
+                    <!-- 模块 C：团队访问口令修改 -->
                     <form id="pin-change-form" class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
                         <h4 class="text-sm font-bold text-slate-900"><i class="fa-solid fa-shield-halved text-slate-700 mr-1.5"></i>团队访问口令管理</h4>
                         <div>
@@ -2182,6 +2219,10 @@ service firebase.storage {
         const fieldCostBasis = document.getElementById("field-cost-basis");
         const fieldLocation = document.getElementById("field-location");
         const fieldStatus = document.getElementById("field-status");
+        const fieldPendingReview = document.getElementById("field-pending-review");
+        const fieldLiveSyncPill = document.getElementById("field-live-sync-pill");
+        const fieldReviewReasonWrap = document.getElementById("field-review-reason-wrap");
+        const fieldReviewReason = document.getElementById("field-review-reason");
         const fieldOperator = document.getElementById("field-operator");
         const fieldRemark = document.getElementById("field-remark");
         const submitProductBtn = document.getElementById("submit-product-btn");
@@ -2421,6 +2462,9 @@ service firebase.storage {
         const viStartBatchBtn = document.getElementById("vi-start-batch-btn");
         const viPauseBatchBtn = document.getElementById("vi-pause-batch-btn");
         const viLogBox = document.getElementById("vi-log-box");
+        const liveAlignBadge = document.getElementById("live-align-badge");
+        const liveAlignSummary = document.getElementById("live-align-summary");
+        const runLiveAlignBtn = document.getElementById("run-live-align-btn");
 
         const pinChangeForm = document.getElementById("pin-change-form");
         const currentPinInput = document.getElementById("current-pin-input");
@@ -2591,6 +2635,13 @@ service firebase.storage {
             const reviewLogs = raw.reviewLogs
                 ? (Array.isArray(raw.reviewLogs) ? raw.reviewLogs : Object.values(raw.reviewLogs))
                 : [];
+            const isDeleted = raw.isDeleted === true || raw.deleted === true;
+            const isPendingReview = raw.reviewStatus === "pending" || raw.pendingReview === true;
+            const reviewStatus = isPendingReview ? "pending" : "approved";
+            const excludeFromLive = (isDeleted || isPendingReview) ? true : (raw.excludeFromLive === true);
+            const expectedReviewStatus = isPendingReview ? "pending" : "approved";
+            const expectedExcludeFromLive = isDeleted || isPendingReview;
+            const isReviewFieldsAligned = raw.reviewStatus === expectedReviewStatus && raw.excludeFromLive === expectedExcludeFromLive;
 
             return {
                 id,
@@ -2620,7 +2671,10 @@ service firebase.storage {
                 visualIndex,
                 visualSearchTokens,
                 stockAdjustLogs: adjustLogs,
-                pendingReview: raw.pendingReview === true,
+                pendingReview: isPendingReview,
+                reviewStatus,
+                excludeFromLive,
+                isReviewFieldsAligned,
                 reviewReason: raw.reviewReason ? String(raw.reviewReason).trim() : "",
                 reviewFlaggedAt: Number(raw.reviewFlaggedAt) || 0,
                 reviewFlaggedBy: raw.reviewFlaggedBy ? String(raw.reviewFlaggedBy) : "",
@@ -2629,7 +2683,7 @@ service firebase.storage {
                 images,
                 imageUrl: images[0]?.url || "",
                 storagePath: images[0]?.storagePath || (raw.storagePath ? String(raw.storagePath) : ""),
-                isDeleted: raw.isDeleted === true || raw.deleted === true,
+                isDeleted,
                 deletedAt: raw.deletedAt || null,
                 deletedBy: raw.deletedBy ? String(raw.deletedBy) : "",
                 mergedIntoId: raw.mergedIntoId ? String(raw.mergedIntoId) : "",
@@ -3138,6 +3192,23 @@ service firebase.storage {
             if (item) item.tag = sel.value;
         });
 
+        function syncModalLiveReviewUI() {
+            const isPending = Boolean(fieldPendingReview?.checked);
+            if (fieldLiveSyncPill) {
+                if (isPending) {
+                    fieldLiveSyncPill.className = "px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold whitespace-nowrap";
+                    fieldLiveSyncPill.textContent = "🚫 待审核（直播端已屏蔽）";
+                } else {
+                    fieldLiveSyncPill.className = "px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold whitespace-nowrap";
+                    fieldLiveSyncPill.textContent = "✅ 正常参与直播审单";
+                }
+            }
+            if (fieldReviewReasonWrap) {
+                fieldReviewReasonWrap.classList.toggle("hidden", !isPending);
+            }
+        }
+        fieldPendingReview.addEventListener("change", syncModalLiveReviewUI);
+
         function resetFormState() {
             productForm.reset();
             editProductIdInput.value = "";
@@ -3146,6 +3217,9 @@ service firebase.storage {
             fieldPricingPiece.checked = true;
             fieldBoxQty.value = "1";
             fieldStatus.value = "待入库";
+            fieldPendingReview.checked = false;
+            fieldReviewReason.value = "";
+            syncModalLiveReviewUI();
             fieldOperator.value = localStorage.getItem(OPERATOR_STORAGE_KEY) || "";
             modalStockAir.textContent = "空运 0";
             modalStockSea.textContent = "海运 0";
@@ -3169,6 +3243,9 @@ service firebase.storage {
             fieldSeaCost.value = "";
             fieldCatalogCost.value = "";
             fieldCostBasis.value = "";
+            fieldPendingReview.checked = false;
+            fieldReviewReason.value = "";
+            syncModalLiveReviewUI();
             fieldRemark.value = "";
             renderModalVisualPreview(null);
             compressInfoEl.classList.add("hidden");
@@ -3184,7 +3261,7 @@ service firebase.storage {
                 editProductIdInput.value = editItem.id;
                 editingVisualIndex = editItem.visualIndex || null;
                 modalTitle.textContent = "编辑商品档案";
-                modalSubtitle.textContent = "库存只读保护，修改档案、成本或视觉标签立即全端同步";
+                modalSubtitle.textContent = "库存只读保护，修改档案、成本、审核状态或视觉标签立即全端同步";
                 modalTitleIcon.className = "fa-solid fa-pen-to-square text-sm";
                 submitBtnText.textContent = "保存修改并同步";
                 submitContinueBtn.classList.add("hidden");
@@ -3206,6 +3283,9 @@ service firebase.storage {
                 fieldCostBasis.value = editItem.costBasis || "";
                 fieldLocation.value = editItem.location || "";
                 fieldStatus.value = STATUS_STYLES[editItem.status] ? editItem.status : "已入库";
+                fieldPendingReview.checked = Boolean(editItem.pendingReview || editItem.reviewStatus === "pending");
+                fieldReviewReason.value = editItem.reviewReason || "";
+                syncModalLiveReviewUI();
                 fieldOperator.value = editItem.operator || localStorage.getItem(OPERATOR_STORAGE_KEY) || "";
                 fieldRemark.value = editItem.note || "";
 
@@ -3366,6 +3446,18 @@ service firebase.storage {
                 const now = Date.now();
                 const coverUrl = finalImages[0]?.url || "";
                 const coverStoragePath = finalImages[0]?.storagePath || "";
+                const isPendingReview = Boolean(fieldPendingReview.checked);
+                const reviewReasonInput = fieldReviewReason.value.trim();
+                const prevItem = editId ? (allProducts.find((p) => p.id === editId) || reviewProducts.find((p) => p.id === editId)) : null;
+
+                let resolvedStatus = status;
+                if (isPendingReview) {
+                    resolvedStatus = "异常件";
+                } else if (prevItem?.pendingReview && resolvedStatus === "异常件") {
+                    resolvedStatus = (prevItem.reviewPreviousStatus && STATUS_STYLES[prevItem.reviewPreviousStatus] && prevItem.reviewPreviousStatus !== "异常件")
+                        ? prevItem.reviewPreviousStatus
+                        : ((prevItem.airStock > 0 || prevItem.seaStock > 0) ? "已入库" : "待入库");
+                }
 
                 const basePayload = {
                     name,
@@ -3378,15 +3470,32 @@ service firebase.storage {
                     catalogCost,
                     costBasis,
                     location,
-                    status,
+                    status: resolvedStatus,
                     operator,
                     note,
                     remark: note,
+                    pendingReview: isPendingReview,
+                    reviewStatus: isPendingReview ? "pending" : "approved",
+                    excludeFromLive: isPendingReview,
                     images: finalImages,
                     imageUrl: coverUrl,
                     storagePath: coverStoragePath,
                     updatedAt: now
                 };
+                if (isPendingReview) {
+                    basePayload.reviewReason = reviewReasonInput;
+                    if (!prevItem?.pendingReview) {
+                        basePayload.reviewFlaggedAt = now;
+                        basePayload.reviewFlaggedBy = operator || "团队成员";
+                        basePayload.reviewPreviousStatus = (prevItem?.status && prevItem.status !== "异常件") ? prevItem.status : (status !== "异常件" ? status : "已入库");
+                        basePayload.reviewLogs = [...(prevItem?.reviewLogs || []), { action: "flag", at: now, by: operator || "团队成员", note: reviewReasonInput || "编辑弹窗标记为异常待审核" }];
+                    }
+                } else if (prevItem?.pendingReview) {
+                    basePayload.reviewReason = reviewReasonInput || null;
+                    basePayload.reviewApprovedAt = now;
+                    basePayload.reviewApprovedBy = operator || "团队成员";
+                    basePayload.reviewLogs = [...(prevItem.reviewLogs || []), { action: "approve", at: now, by: operator || "团队成员", note: reviewReasonInput || "编辑弹窗解除异常，恢复参与直播审单" }];
+                }
                 if (editingVisualIndex) {
                     basePayload.visualIndex = editingVisualIndex;
                 }
@@ -3787,6 +3896,9 @@ service firebase.storage {
                         images: coverUrl ? [{ url: coverUrl, tag: "角度 1", storagePath }] : [],
                         imageUrl: coverUrl,
                         storagePath,
+                        pendingReview: false,
+                        reviewStatus: "approved",
+                        excludeFromLive: false,
                         isDeleted: false,
                         createdAt: now,
                         updatedAt: now
@@ -5650,6 +5762,9 @@ service firebase.storage {
                                 images,
                                 imageUrl: images[0]?.url || "",
                                 storagePath: images[0]?.storagePath || "",
+                                pendingReview: false,
+                                reviewStatus: "approved",
+                                excludeFromLive: false,
                                 isDeleted: false,
                                 createdAt: ts,
                                 updatedAt: ts
@@ -6079,11 +6194,12 @@ service firebase.storage {
                 } else {
                     await update(dbRef(db, `products/${targetId}`), {
                         isDeleted: true,
+                        excludeFromLive: true,
                         deletedAt: Date.now(),
                         deletedBy: localStorage.getItem(OPERATOR_STORAGE_KEY) || "团队成员",
                         updatedAt: Date.now()
                     });
-                    showToast("已移入回收站，可随时恢复");
+                    showToast("已移入回收站（直播端已自动屏蔽），可随时恢复");
                 }
                 closeDeleteModal();
             } catch (err) {
@@ -6330,12 +6446,86 @@ service firebase.storage {
             }
         });
 
+        function updateLiveAlignStatsUI() {
+            const allRecords = [...allProducts, ...reviewProducts, ...deletedProducts];
+            const unalignedCount = allRecords.filter((p) => !p.isReviewFieldsAligned).length;
+            if (liveAlignBadge) {
+                if (unalignedCount === 0 && allRecords.length > 0) {
+                    liveAlignBadge.className = "px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold tabular-nums";
+                    liveAlignBadge.textContent = "全部已对齐 ✓";
+                } else {
+                    liveAlignBadge.className = "px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold tabular-nums";
+                    liveAlignBadge.textContent = `待补齐 ${unalignedCount} 条`;
+                }
+            }
+            if (liveAlignSummary) {
+                liveAlignSummary.innerHTML = `正常有效 (<code>approved</code> / <code>excludeFromLive: false</code>)：<strong>${allProducts.length}</strong> 件 ｜ 异常待审核 (<code>pending</code> / <code>excludeFromLive: true</code>)：<strong class="text-rose-700">${reviewProducts.length}</strong> 件 ｜ 回收站 (<code>excludeFromLive: true</code>)：<strong>${deletedProducts.length}</strong> 条`;
+            }
+        }
+
+        runLiveAlignBtn.addEventListener("click", async () => {
+            const normalTargets = allProducts.filter((p) => !p.isReviewFieldsAligned);
+            const reviewTargets = reviewProducts.filter((p) => !p.isReviewFieldsAligned);
+            const deletedTargets = deletedProducts.filter((p) => !p.isReviewFieldsAligned);
+            const totalToAlign = normalTargets.length + reviewTargets.length + deletedTargets.length;
+
+            if (totalToAlign === 0) {
+                showToast("全部商品的 reviewStatus 与 excludeFromLive 字段均已对齐！");
+                return;
+            }
+
+            const previewMsg = [
+                "【一次性直播审单字段对齐预览】",
+                `• 正常有效商品（写入 reviewStatus='approved', excludeFromLive=false）：${normalTargets.length} / ${allProducts.length} 件`,
+                `• 异常待审核商品（写入 reviewStatus='pending', excludeFromLive=true）：${reviewTargets.length} / ${reviewProducts.length} 件`,
+                `• 回收站商品（写入 excludeFromLive=true）：${deletedTargets.length} / ${deletedProducts.length} 条`,
+                `• 本次合计补齐：${totalToAlign} 条（仅写入审核字段，绝不改动商品名称/成本/库存/图片）`,
+                "",
+                "确认立即写入 Firebase 云端？"
+            ].join("\n");
+
+            if (!window.confirm(previewMsg)) return;
+
+            runLiveAlignBtn.disabled = true;
+            const origHtml = runLiveAlignBtn.innerHTML;
+            runLiveAlignBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>正在分批对齐云端字段...</span>`;
+
+            try {
+                const tasks = [
+                    ...normalTargets.map((p) => ({ id: p.id, reviewStatus: "approved", pendingReview: false, excludeFromLive: false })),
+                    ...reviewTargets.map((p) => ({ id: p.id, reviewStatus: "pending", pendingReview: true, excludeFromLive: true })),
+                    ...deletedTargets.map((p) => ({ id: p.id, reviewStatus: p.pendingReview ? "pending" : "approved", excludeFromLive: true }))
+                ];
+
+                const CHUNK = 50;
+                for (let i = 0; i < tasks.length; i += CHUNK) {
+                    const multiPatch = {};
+                    tasks.slice(i, i + CHUNK).forEach((t) => {
+                        multiPatch[`${t.id}/reviewStatus`] = t.reviewStatus;
+                        multiPatch[`${t.id}/excludeFromLive`] = t.excludeFromLive;
+                        if (t.pendingReview !== undefined) multiPatch[`${t.id}/pendingReview`] = t.pendingReview;
+                    });
+                    await update(productsRef, multiPatch);
+                }
+
+                showToast(`字段对齐完成！共补齐 ${totalToAlign} 条（正常 ${allProducts.length} / 异常待审 ${reviewProducts.length}）`);
+                updateLiveAlignStatsUI();
+            } catch (err) {
+                console.error("直播审单字段对齐失败:", err);
+                showToast("云端对齐失败，请检查网络连接", "error");
+            } finally {
+                runLiveAlignBtn.disabled = false;
+                runLiveAlignBtn.innerHTML = origHtml;
+            }
+        });
+
         function openSettingsModal() {
             closeExportDropdown();
             closeStatusPopover();
             pinChangeForm.reset();
             geminiKeyInput.value = getSavedGeminiKey();
             updateVisualIndexCoverageUI();
+            updateLiveAlignStatsUI();
             settingsModal.classList.remove("hidden");
             syncBodyScrollLock();
         }
@@ -6424,8 +6614,19 @@ service firebase.storage {
             const item = deletedProducts.find((p) => p.id === btn.dataset.id);
             if (!item) return;
             if (btn.dataset.recycleAction === "restore") {
-                await update(dbRef(db, `products/${item.id}`), { isDeleted: false, deleted: null, deletedAt: null, deletedBy: null, mergedIntoId: null, mergedIntoSku: null, updatedAt: Date.now() });
-                showToast(`已恢复「${item.name}」至主看板`);
+                const isStillPending = Boolean(item.pendingReview);
+                await update(dbRef(db, `products/${item.id}`), {
+                    isDeleted: false,
+                    deleted: null,
+                    deletedAt: null,
+                    deletedBy: null,
+                    mergedIntoId: null,
+                    mergedIntoSku: null,
+                    reviewStatus: isStillPending ? "pending" : "approved",
+                    excludeFromLive: isStillPending,
+                    updatedAt: Date.now()
+                });
+                showToast(isStillPending ? `已恢复「${item.name}」至待审核列表` : `已恢复「${item.name}」至主看板`);
             } else if (btn.dataset.recycleAction === "purge") {
                 openDeleteModal(item, "permanent");
             }
@@ -7008,6 +7209,8 @@ service firebase.storage {
                 ];
                 await update(dbRef(db, `products/${item.id}`), {
                     pendingReview: true,
+                    reviewStatus: "pending",
+                    excludeFromLive: true,
                     reviewFlaggedAt: now,
                     reviewFlaggedBy: operator,
                     reviewPreviousStatus: prevStatus,
@@ -7016,7 +7219,7 @@ service firebase.storage {
                     updatedAt: now
                 });
                 // 保持留在当前页面与浏览位置，不强制跳转至其他界面
-                showToast(`已将「${item.name || item.sku}」转入「待审核」（可点击顶栏随时复核）`, "warning");
+                showToast(`已将「${item.name || item.sku}」转入「待审核」（直播端已自动屏蔽）`, "warning");
             } catch (err) {
                 console.error("标记异常待审核失败:", err);
                 if (checkboxEl) {
@@ -7069,6 +7272,8 @@ service firebase.storage {
                 ];
                 await update(dbRef(db, `products/${item.id}`), {
                     pendingReview: false,
+                    reviewStatus: "approved",
+                    excludeFromLive: false,
                     status: restoredStatus,
                     reviewReason: latestReason || null,
                     reviewApprovedAt: now,
@@ -7076,7 +7281,7 @@ service firebase.storage {
                     reviewLogs: nextLogs,
                     updatedAt: now
                 });
-                showToast(`审核通过！已将「${item.name || item.sku}」放回商品库中`);
+                showToast(`审核通过！已放回库中，直播审单端下次同步将自动恢复纳入`);
             } catch (err) {
                 console.error("审核放回失败:", err);
                 if (triggerBtn) triggerBtn.disabled = false;
@@ -7119,11 +7324,11 @@ service firebase.storage {
 
             return `
                 <article class="bg-white rounded-2xl border-2 border-rose-200/90 shadow-soft hover:shadow-md transition flex flex-col overflow-hidden">
-                    <!-- 顶部异常待审核状态条 -->
+                    <!-- 顶部异常待审核状态条（明确联动直播审单端屏蔽状态） -->
                     <div class="px-3.5 sm:px-4 py-2 bg-rose-50 border-b border-rose-100 flex items-center justify-between gap-2 text-[11px]">
-                        <span class="inline-flex items-center gap-1.5 font-bold text-rose-700">
+                        <span class="inline-flex items-center gap-1.5 font-bold text-rose-700 whitespace-nowrap">
                             <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-                            异常待审核
+                            待审核（直播端已自动屏蔽）
                         </span>
                         <span class="text-rose-600/80 truncate">
                             ${formatDateTime(item.reviewFlaggedAt || item.updatedAt)}${item.reviewFlaggedBy ? ` · ${escapeHtml(item.reviewFlaggedBy)}` : ""}
@@ -7389,6 +7594,7 @@ service firebase.storage {
                 updateStatsAndChipCounts();
                 renderProductList();
                 updateReviewStatsAndRender();
+                updateLiveAlignStatsUI();
                 renderRecycleBin();
                 if (currentMainTab === "inbound") renderInboundList();
             },
