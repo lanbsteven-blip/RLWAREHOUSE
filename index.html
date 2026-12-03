@@ -3901,6 +3901,7 @@ service firebase.storage {
 
             const productMap = new Map();
             allProducts.forEach((p) => productMap.set(p.id, p));
+            reviewProducts.forEach((p) => productMap.set(p.id, p));
 
             const list = allInboundBatches.filter((b) => {
                 if (inboundStatusFilter === "ACTIVE" && b.status === "completed") return false;
