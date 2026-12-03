@@ -116,18 +116,33 @@
                     <span class="hidden md:inline">批量导入</span>
                 </button>
 
-                <!-- 导出数据下拉菜单 -->
+                <!-- 批量导入导出 & 标准模板下拉菜单 -->
                 <div class="relative" id="export-menu-wrapper">
-                    <button id="export-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" title="导出 Excel / CSV 报表"
+                    <button id="export-menu-btn" type="button" aria-haspopup="true" aria-expanded="false" title="下载标准模板、批量导入与批量导出报表"
                         class="h-10 inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-100 border border-slate-700 font-medium text-xs sm:text-sm px-2.5 sm:px-3 rounded-xl transition cursor-pointer">
                         <i class="fa-solid fa-file-excel text-emerald-400 text-sm"></i>
-                        <span class="hidden md:inline">导出数据</span>
+                        <span class="hidden md:inline">导入导出</span>
                         <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 hidden md:inline"></i>
                     </button>
 
-                    <div id="export-dropdown" class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white text-slate-800 shadow-xl border border-slate-200/90 py-1.5 z-40">
+                    <div id="export-dropdown" class="hidden absolute right-0 mt-2 w-72 rounded-2xl bg-white text-slate-800 shadow-xl border border-slate-200/90 py-1.5 z-40">
                         <div class="px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                            导出 Excel (.xlsx) 完整报表
+                            标准模板 & 批量导入
+                        </div>
+                        <button id="download-template-xlsx-btn" type="button"
+                            class="w-full px-3.5 py-2 text-left hover:bg-blue-50/70 flex items-center justify-between gap-2 text-xs font-semibold text-blue-700 transition cursor-pointer">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-file-arrow-down text-blue-600 w-4 text-center"></i><span>下载标准批量导入模板 (.xlsx)</span></span>
+                            <span class="px-1.5 py-0.5 rounded-md bg-blue-100 text-blue-700 text-[10px] font-bold">含示例</span>
+                        </button>
+                        <button id="menu-open-import-btn" type="button"
+                            class="w-full px-3.5 py-2 text-left hover:bg-sky-50/70 flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 transition cursor-pointer">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-file-import text-sky-600 w-4 text-center"></i><span>批量导入商品 / 更新成本 (.xlsx)</span></span>
+                            <span class="px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[10px] font-bold">支持内嵌图</span>
+                        </button>
+
+                        <div class="my-1 border-t border-slate-100"></div>
+                        <div class="px-3.5 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                            批量导出 Excel (.xlsx · 可直接改后导回)
                         </div>
                         <button id="export-xlsx-filtered-btn" type="button"
                             class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 text-xs font-medium text-slate-700 transition cursor-pointer">
@@ -136,12 +151,23 @@
                         </button>
                         <button id="export-xlsx-all-btn" type="button"
                             class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 text-xs font-medium text-slate-700 transition cursor-pointer">
-                            <span class="flex items-center gap-2"><i class="fa-solid fa-table text-emerald-600 w-4 text-center"></i><span>导出全部记录 (.xlsx)</span></span>
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-table text-emerald-600 w-4 text-center"></i><span>导出全部在库商品 (.xlsx)</span></span>
                             <span id="export-xlsx-all-badge" class="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-bold tabular-nums">0</span>
                         </button>
+                        <button id="export-xlsx-instock-btn" type="button"
+                            class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 text-xs font-medium text-slate-700 transition cursor-pointer">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-warehouse text-teal-600 w-4 text-center"></i><span>导出「现有库存」有货 (.xlsx)</span></span>
+                            <span id="export-xlsx-instock-badge" class="px-1.5 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[11px] font-bold tabular-nums">0</span>
+                        </button>
+                        <button id="export-xlsx-review-btn" type="button"
+                            class="w-full px-3.5 py-2 text-left hover:bg-rose-50/60 flex items-center justify-between gap-2 text-xs font-medium text-rose-700 transition cursor-pointer">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-rose-500 w-4 text-center"></i><span>导出「待审核」异常 (.xlsx)</span></span>
+                            <span id="export-xlsx-review-badge" class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[11px] font-bold tabular-nums">0</span>
+                        </button>
+
                         <div class="my-1 border-t border-slate-100"></div>
                         <div class="px-3.5 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                            导出 CSV (UTF-8 BOM)
+                            批量导出 CSV (UTF-8 BOM)
                         </div>
                         <button id="export-filtered-btn" type="button"
                             class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 text-xs font-medium text-slate-600 transition cursor-pointer">
@@ -150,7 +176,7 @@
                         </button>
                         <button id="export-all-btn" type="button"
                             class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 text-xs font-medium text-slate-600 transition cursor-pointer">
-                            <span class="flex items-center gap-2"><i class="fa-solid fa-database text-slate-500 w-4 text-center"></i><span>导出全部记录 (.csv)</span></span>
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-database text-slate-500 w-4 text-center"></i><span>导出全部在库商品 (.csv)</span></span>
                             <span id="export-all-badge" class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold tabular-nums">0</span>
                         </button>
                     </div>
@@ -336,15 +362,50 @@
             </div>
         </section>
 
-        <!-- 大库容分页加载控制栏 -->
-        <div id="pagination-bar" class="hidden pt-1 pb-2 flex flex-col items-center justify-center gap-2">
-            <button id="load-more-btn" type="button"
-                class="hidden inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 border border-slate-200 shadow-soft text-sm font-semibold transition cursor-pointer">
-                <i class="fa-solid fa-angles-down text-blue-600 text-xs"></i>
-                <span id="load-more-text">加载更多</span>
-            </button>
-            <p id="pagination-hint" class="text-xs text-slate-400 tabular-nums"></p>
-        </div>
+        <!-- 标准页码分页控制栏（支持每页 50 / 100 / 200 切换 + 页码跳转） -->
+        <section id="pagination-bar" class="hidden bg-white rounded-2xl p-3.5 sm:px-5 sm:py-3.5 border border-slate-200/80 shadow-soft flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <!-- 左侧：每页条数选择 & 区间汇总 -->
+            <div class="flex flex-wrap items-center justify-between sm:justify-start gap-2.5">
+                <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl" id="page-size-group" role="group" aria-label="每页显示数量">
+                    <span class="px-2 text-[11px] font-medium text-slate-500">每页</span>
+                    <button type="button" data-page-size="50" class="page-size-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-sm transition cursor-pointer tabular-nums">50</button>
+                    <button type="button" data-page-size="100" class="page-size-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer tabular-nums">100</button>
+                    <button type="button" data-page-size="200" class="page-size-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer tabular-nums">200</button>
+                </div>
+                <p id="pagination-hint" class="text-xs text-slate-500 tabular-nums"></p>
+            </div>
+
+            <!-- 右侧：标准页码导航与快速跳页 -->
+            <div class="flex flex-wrap items-center justify-center lg:justify-end gap-1.5">
+                <button id="page-first-btn" type="button" title="首页"
+                    class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-600 transition cursor-pointer">
+                    首页
+                </button>
+                <button id="page-prev-btn" type="button" title="上一页"
+                    class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition cursor-pointer">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i><span>上一页</span>
+                </button>
+
+                <div id="page-numbers-wrap" class="flex items-center gap-1"></div>
+
+                <button id="page-next-btn" type="button" title="下一页"
+                    class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition cursor-pointer">
+                    <span>下一页</span><i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </button>
+                <button id="page-last-btn" type="button" title="末页"
+                    class="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-slate-600 transition cursor-pointer">
+                    末页
+                </button>
+
+                <div class="inline-flex items-center gap-1 ml-1 text-xs text-slate-500">
+                    <span>跳至</span>
+                    <input id="page-jump-input" type="number" min="1" step="1" placeholder="页"
+                        class="w-12 h-8 px-2 text-center bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 tabular-nums">
+                    <button id="page-jump-btn" type="button"
+                        class="h-8 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">GO</button>
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- ==================== 视图二：现有库存（仅展示 airStock > 0 或 seaStock > 0） ==================== -->
@@ -1321,10 +1382,26 @@
                 </div>
 
                 <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+                    <!-- 标准模板下载引导条 -->
+                    <div class="rounded-2xl border border-blue-200/80 bg-blue-50/60 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-blue-900 flex items-center gap-1.5">
+                                <i class="fa-solid fa-file-excel text-emerald-600"></i>
+                                <span>推荐使用「标准批量导入模板」或直接修改导出的 Excel</span>
+                            </p>
+                            <p class="text-[11px] text-blue-700/80 mt-0.5">支持含空/海运成本、别名 SKU、箱规、计价模式及 Excel 内嵌原图</p>
+                        </div>
+                        <button id="modal-download-template-btn" type="button"
+                            class="shrink-0 px-3 py-2 rounded-xl bg-white hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+                            <i class="fa-solid fa-download text-[11px]"></i>
+                            <span>下载标准模板 (.xlsx)</span>
+                        </button>
+                    </div>
+
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
                             <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-slate-800">1. 选择历史 Excel 表</span>
+                                <span class="text-xs font-bold text-slate-800">1. 选择导入 Excel 表</span>
                                 <span id="import-excel-status" class="text-[11px] text-slate-400">未选择</span>
                             </div>
                             <input id="import-excel-input" type="file" accept=".xlsx,.xls" class="hidden">
@@ -1334,7 +1411,7 @@
                                 <span id="choose-excel-label" class="truncate">选择 .xlsx / .xls 文件</span>
                             </button>
                             <p class="text-[10px] text-slate-400 leading-relaxed">
-                                兼容「有图商品」+「照片明细」及新导出表头（含空/海运库存与计价模式）
+                                兼容标准模板、系统导出的 Excel 及历史「有图商品」+「照片明细」工作簿
                             </p>
                         </div>
 
@@ -1350,10 +1427,19 @@
                                 <span id="choose-folder-label" class="truncate">可选：补充本地照片文件夹</span>
                             </button>
                             <p id="import-folder-hint" class="text-[10px] text-slate-400 leading-relaxed">
-                                若 Excel 已内嵌图片则无需选择此项，直接点击「开始批量导入」即可
+                                若仅批量更新价格/资料或 Excel 已内嵌图片，均无需选择此项
                             </p>
                         </div>
                     </div>
+
+                    <!-- 导入写入策略：按 SKU 智能更新已有商品（默认开启，不丢失云端原图） -->
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80 cursor-pointer select-none">
+                        <input id="import-upsert-by-sku" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-emerald-600 rounded cursor-pointer flex-shrink-0">
+                        <div class="text-xs leading-relaxed">
+                            <span class="font-bold text-emerald-900">按 SKU 智能匹配并更新已有商品（推荐 · 防止重复建档）</span>
+                            <p class="text-[11px] text-emerald-700/85 mt-0.5">命中云端已有 SKU（含旧别名）时，仅更新表格中已填写的成本/名称/箱规等字段，<strong>完整保留原有云端高清图片与库存数据</strong>；未命中的新 SKU 自动新建档案。</p>
+                        </div>
+                    </label>
 
                     <div class="grid grid-cols-3 gap-2.5">
                         <div>
@@ -1847,8 +1933,9 @@ service firebase.storage {
         const OPERATOR_STORAGE_KEY = "rlwarehouse_last_operator";
         const VERIFIED_PIN_STORAGE_KEY = "rlwarehouse_verified_pin";
         const GEMINI_KEY_STORAGE_KEY = "rlwarehouse_gemini_api_key";
+        const PAGE_SIZE_STORAGE_KEY = "rlwarehouse_page_size";
         const DEFAULT_ACCESS_PIN = "8888";
-        const PAGE_SIZE = 30;
+        const ALLOWED_PAGE_SIZES = [50, 100, 200];
         const MAX_IMAGES_PER_PRODUCT = 16;
 
         const MAX_IMAGE_DIM = 1200;
@@ -1900,7 +1987,9 @@ service firebase.storage {
 
         let activeStatusFilter = "ALL";
         let searchKeyword = "";
-        let visibleLimit = PAGE_SIZE;
+        const savedPageSize = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
+        let currentPageSize = ALLOWED_PAGE_SIZES.includes(savedPageSize) ? savedPageSize : 50;
+        let currentPage = 1;
         let isInitialLoaded = false;
 
         // 现有库存页筛选状态
@@ -2025,9 +2114,15 @@ service firebase.storage {
         const productListEl = document.getElementById("product-list");
 
         const paginationBar = document.getElementById("pagination-bar");
-        const loadMoreBtn = document.getElementById("load-more-btn");
-        const loadMoreText = document.getElementById("load-more-text");
+        const pageSizeGroup = document.getElementById("page-size-group");
         const paginationHint = document.getElementById("pagination-hint");
+        const pageFirstBtn = document.getElementById("page-first-btn");
+        const pagePrevBtn = document.getElementById("page-prev-btn");
+        const pageNumbersWrap = document.getElementById("page-numbers-wrap");
+        const pageNextBtn = document.getElementById("page-next-btn");
+        const pageLastBtn = document.getElementById("page-last-btn");
+        const pageJumpInput = document.getElementById("page-jump-input");
+        const pageJumpBtn = document.getElementById("page-jump-btn");
         const backToTopBtn = document.getElementById("back-to-top-btn");
 
         // 待入库视图元素
@@ -2204,6 +2299,8 @@ service firebase.storage {
         const closeImportBtn = document.getElementById("close-import-btn");
         const cancelImportBtn = document.getElementById("cancel-import-btn");
         const importExcelInput = document.getElementById("import-excel-input");
+        const modalDownloadTemplateBtn = document.getElementById("modal-download-template-btn");
+        const importUpsertBySku = document.getElementById("import-upsert-by-sku");
         const chooseExcelBtn = document.getElementById("choose-excel-btn");
         const chooseExcelLabel = document.getElementById("choose-excel-label");
         const importExcelStatus = document.getElementById("import-excel-status");
@@ -2270,14 +2367,20 @@ service firebase.storage {
         const lightboxThumbsWrap = document.getElementById("lightbox-thumbs-wrap");
         const lightboxThumbs = document.getElementById("lightbox-thumbs");
 
-        // 导出菜单
+        // 导入导出与标准模板菜单
         const exportMenuWrapper = document.getElementById("export-menu-wrapper");
         const exportMenuBtn = document.getElementById("export-menu-btn");
         const exportDropdown = document.getElementById("export-dropdown");
+        const downloadTemplateXlsxBtn = document.getElementById("download-template-xlsx-btn");
+        const menuOpenImportBtn = document.getElementById("menu-open-import-btn");
         const exportXlsxFilteredBtn = document.getElementById("export-xlsx-filtered-btn");
         const exportXlsxAllBtn = document.getElementById("export-xlsx-all-btn");
+        const exportXlsxInstockBtn = document.getElementById("export-xlsx-instock-btn");
+        const exportXlsxReviewBtn = document.getElementById("export-xlsx-review-btn");
         const exportXlsxFilteredBadge = document.getElementById("export-xlsx-filtered-badge");
         const exportXlsxAllBadge = document.getElementById("export-xlsx-all-badge");
+        const exportXlsxInstockBadge = document.getElementById("export-xlsx-instock-badge");
+        const exportXlsxReviewBadge = document.getElementById("export-xlsx-review-badge");
         const exportFilteredBtn = document.getElementById("export-filtered-btn");
         const exportAllBtn = document.getElementById("export-all-btn");
         const exportFilteredBadge = document.getElementById("export-filtered-badge");
@@ -4586,7 +4689,7 @@ service firebase.storage {
                 searchKeyword = prod.sku || prod.name;
                 searchInput.value = searchKeyword;
                 clearSearchBtn.classList.remove("hidden");
-                visibleLimit = PAGE_SIZE;
+                currentPage = 1;
                 setActiveStatusChip("ALL");
                 renderProductList();
                 openProductModal(prod);
@@ -5060,7 +5163,7 @@ service firebase.storage {
                 return fuzzy ? wb.Sheets[fuzzy] : null;
             };
 
-            const prodSheet = findSheet("有图商品") || wb.Sheets[wb.SheetNames[0]];
+            const prodSheet = findSheet("商品标准模板") || findSheet("库存明细") || findSheet("有图商品") || wb.Sheets[wb.SheetNames[0]];
             if (!prodSheet) throw new Error("工作簿为空");
 
             const sheetRange = window.XLSX.utils.decode_range(prodSheet["!ref"] || "A1");
@@ -5081,6 +5184,7 @@ service firebase.storage {
             const idxRowNo = colIndex(["行号"]);
             const idxName = colIndex(["商品名称", "名称"]);
             const idxSku = colIndex(["代码", "sku货号", "sku", "货号"]);
+            const idxAliasSkus = colIndex(["旧别名sku", "别名sku", "aliasskus", "旧编码"]);
             const idxBoxQty = colIndex(["每盒件数", "盒件数"]);
             const idxPricingMode = colIndex(["计价模式pricingmode", "计价模式", "pricingmode"]);
             const idxAirStock = colIndex(["空运库存airstock", "空运库存", "airstock"]);
@@ -5088,9 +5192,12 @@ service firebase.storage {
             const idxQty = colIndex(["总库存", "库存件数", "当前库存", "数量"]);
             const idxCurCost = colIndex(["当前单件成本美元", "当前单件成本"]);
             const idxBasis = colIndex(["成本口径"]);
-            const idxCatalogCost = colIndex(["目录单件成本美元", "目录单件成本", "目录成本"]);
+            const idxCatalogCost = colIndex(["未分渠道原价", "目录单件成本美元", "目录单件成本", "目录成本"]);
             const idxAirCost = colIndex(["空运单件成本美元", "空运单件成本", "空运成本"]);
             const idxSeaCost = colIndex(["海运单件成本美元", "海运单件成本", "海运成本"]);
+            const idxLocation = colIndex(["库位批次", "库位", "批次"]);
+            const idxStatus = colIndex(["状态"]);
+            const idxOperator = colIndex(["操作人"]);
             const idxOcrKw = colIndex(["包装英文关键词ocrkeywords", "包装英文关键词", "ocrkeywords"]);
             const idxNote = colIndex(["备注"]);
 
@@ -5105,14 +5212,22 @@ service firebase.storage {
                 const sheetRowIndex = r + rowOffset;
                 const rowNo = idxRowNo >= 0 ? String(row[idxRowNo] ?? "").trim() : String(sheetRowIndex + 1);
                 if (!name && !sku) continue;
+                // 自动跳过示例提示行
+                if (name.startsWith("【示例】") || sku.startsWith("DEMO-")) continue;
 
-                const boxQty = Math.max(1, parseInt(idxBoxQty >= 0 ? row[idxBoxQty] : 1, 10) || 1);
+                const rawAlias = idxAliasSkus >= 0 ? String(row[idxAliasSkus] ?? "").trim() : "";
+                const aliasSkus = rawAlias ? rawAlias.split(/[,，;；\s]+/).map((s) => s.trim()).filter(Boolean) : [];
+
+                const boxQtyRaw = idxBoxQty >= 0 ? String(row[idxBoxQty] ?? "").trim() : "";
+                const boxQty = Math.max(1, parseInt(boxQtyRaw || "1", 10) || 1);
                 const rawPm = idxPricingMode >= 0 ? String(row[idxPricingMode] ?? "").trim().toLowerCase() : "";
-                const pricingMode = (rawPm === "per_box" || /盒|套/.test(rawPm)) ? "per_box" : "per_piece";
-                const airStock = idxAirStock >= 0 ? parseNonNegInt(row[idxAirStock], 0) : 0;
-                const seaStock = idxSeaStock >= 0 ? parseNonNegInt(row[idxSeaStock], 0) : 0;
-                const hasSplit = idxAirStock >= 0 || idxSeaStock >= 0;
-                const quantity = hasSplit ? (airStock + seaStock) : (idxQty >= 0 ? parseNonNegInt(row[idxQty], 0) : 0);
+                const pricingMode = rawPm ? ((rawPm === "per_box" || /盒|套/.test(rawPm)) ? "per_box" : "per_piece") : "";
+                const airStockRaw = idxAirStock >= 0 ? String(row[idxAirStock] ?? "").trim() : "";
+                const seaStockRaw = idxSeaStock >= 0 ? String(row[idxSeaStock] ?? "").trim() : "";
+                const airStock = airStockRaw !== "" ? parseNonNegInt(airStockRaw, 0) : null;
+                const seaStock = seaStockRaw !== "" ? parseNonNegInt(seaStockRaw, 0) : null;
+                const hasSplit = airStock !== null || seaStock !== null;
+                const quantity = hasSplit ? ((airStock || 0) + (seaStock || 0)) : (idxQty >= 0 ? parseNonNegInt(row[idxQty], 0) : 0);
 
                 const costBasis = idxBasis >= 0 ? String(row[idxBasis] ?? "").trim() : "";
                 const curCost = idxCurCost >= 0 ? parseOptionalNumber(row[idxCurCost]) : null;
@@ -5123,19 +5238,22 @@ service firebase.storage {
                 if (curCost !== null) {
                     if (/空运/i.test(costBasis) && airCost === null) airCost = curCost;
                     else if (/海运/i.test(costBasis) && seaCost === null) seaCost = curCost;
-                    else if (/目录/i.test(costBasis) && catalogCost === null) catalogCost = curCost;
+                    else if (/目录|原价/i.test(costBasis) && catalogCost === null) catalogCost = curCost;
                     else if (airCost === null && seaCost === null) {
                         if (catalogCost === null) catalogCost = curCost;
                         else if (Math.abs(curCost - catalogCost) > 1e-6) airCost = curCost;
                     }
                 }
 
+                const rawStatus = idxStatus >= 0 ? String(row[idxStatus] ?? "").trim() : "";
                 products.push({
                     rowNo,
                     sheetRowIndex,
                     name: name || sku,
                     sku,
+                    aliasSkus,
                     boxQty,
+                    hasBoxQty: boxQtyRaw !== "",
                     pricingMode,
                     airStock,
                     seaStock,
@@ -5144,6 +5262,9 @@ service firebase.storage {
                     seaCost,
                     catalogCost,
                     costBasis,
+                    location: idxLocation >= 0 ? String(row[idxLocation] ?? "").trim() : "",
+                    status: STATUS_STYLES[rawStatus] ? rawStatus : "",
+                    operator: idxOperator >= 0 ? String(row[idxOperator] ?? "").trim() : "",
                     ocrKeywords: idxOcrKw >= 0 ? String(row[idxOcrKw] ?? "").trim() : "",
                     note: idxNote >= 0 ? String(row[idxNote] ?? "").trim() : "",
                     photoRefs: []
@@ -5436,7 +5557,21 @@ service firebase.storage {
 
                 importProgressStage.textContent = "正在将商品记录写入 Realtime Database...";
                 let writtenCount = 0;
+                let updatedExistingCount = 0;
+                let createdNewCount = 0;
                 const baseNow = Date.now();
+                const upsertBySku = Boolean(importUpsertBySku?.checked);
+
+                // 建立现有云端 SKU / 别名索引（用于按 SKU 智能更新，绝不丢失原有高清图片与库存）
+                const existingBySkuMap = new Map();
+                if (upsertBySku) {
+                    [...allProducts, ...reviewProducts].forEach((ep) => {
+                        if (ep.sku) existingBySkuMap.set(ep.sku.replace(/\s+/g, "").toUpperCase(), ep);
+                        (ep.aliasSkus || []).forEach((al) => {
+                            if (al) existingBySkuMap.set(al.replace(/\s+/g, "").toUpperCase(), ep);
+                        });
+                    });
+                }
 
                 await runWithConcurrency(productsToWrite, IMPORT_CONCURRENCY, async (prod, idx) => {
                     try {
@@ -5448,40 +5583,85 @@ service firebase.storage {
                             if (cached) images.push({ url: cached.url, tag: ref.tag, storagePath: cached.storagePath });
                         }
                         const ts = baseNow - idx * 10;
-                        const recordPayload = {
-                            name: prod.name,
-                            sku: prod.sku,
-                            boxQty: prod.boxQty,
-                            pricingMode: prod.pricingMode || "per_piece",
-                            airStock: prod.airStock || 0,
-                            seaStock: prod.seaStock || 0,
-                            airPending: 0,
-                            seaPending: 0,
-                            quantity: prod.quantity || 0,
-                            qty: prod.quantity || 0,
-                            airCost: prod.airCost,
-                            seaCost: prod.seaCost,
-                            catalogCost: prod.catalogCost,
-                            costBasis: prod.costBasis,
-                            ocrKeywords: prod.ocrKeywords || "",
-                            location: defaultLocation,
-                            status: defaultStatus,
-                            operator: defaultOperator,
-                            note: prod.note,
-                            remark: prod.note,
-                            images,
-                            imageUrl: images[0]?.url || "",
-                            storagePath: images[0]?.storagePath || "",
-                            isDeleted: false,
-                            createdAt: ts,
-                            updatedAt: ts
-                        };
-                        if (prod._importedFirebaseId) {
-                            await update(dbRef(db, `products/${prod._importedFirebaseId}`), recordPayload);
+                        const normKey = prod.sku ? prod.sku.replace(/\s+/g, "").toUpperCase() : "";
+                        const matchedExisting = upsertBySku && normKey ? existingBySkuMap.get(normKey) : null;
+
+                        if (matchedExisting && !prod._importedFirebaseId) {
+                            // 按 SKU 命中已有商品：仅更新表格中明确填写的字段，完整保留原有高清图与库存！
+                            const patch = { updatedAt: ts };
+                            if (prod.name) patch.name = prod.name;
+                            if (prod.hasBoxQty) patch.boxQty = prod.boxQty;
+                            if (prod.pricingMode) patch.pricingMode = prod.pricingMode;
+                            if (prod.airCost !== null) patch.airCost = prod.airCost;
+                            if (prod.seaCost !== null) patch.seaCost = prod.seaCost;
+                            if (prod.catalogCost !== null) patch.catalogCost = prod.catalogCost;
+                            if (prod.costBasis) patch.costBasis = prod.costBasis;
+                            if (prod.location) patch.location = prod.location;
+                            if (prod.status) patch.status = prod.status;
+                            if (prod.operator) patch.operator = prod.operator;
+                            if (prod.ocrKeywords) patch.ocrKeywords = prod.ocrKeywords;
+                            if (prod.note) { patch.note = prod.note; patch.remark = prod.note; }
+                            if (prod.aliasSkus?.length) {
+                                const mergedAlias = Array.from(new Set([...(matchedExisting.aliasSkus || []), ...prod.aliasSkus])).filter((s) => s !== matchedExisting.sku);
+                                patch.aliasSkus = mergedAlias;
+                            }
+                            if (images.length > 0) {
+                                // 若本次导入带新图，则去重追加而不清空原图
+                                const existingImgs = matchedExisting.images || [];
+                                const seenUrls = new Set(existingImgs.map((i) => i.url));
+                                const combined = [...existingImgs];
+                                for (const ni of images) {
+                                    if (combined.length >= MAX_IMAGES_PER_PRODUCT) break;
+                                    if (!seenUrls.has(ni.url)) { seenUrls.add(ni.url); combined.push(ni); }
+                                }
+                                patch.images = combined;
+                                patch.imageUrl = combined[0]?.url || "";
+                                patch.storagePath = combined[0]?.storagePath || "";
+                            }
+                            await update(dbRef(db, `products/${matchedExisting.id}`), patch);
+                            prod._importedFirebaseId = matchedExisting.id;
+                            updatedExistingCount += 1;
                         } else {
-                            const newRef = push(productsRef);
-                            await set(newRef, recordPayload);
-                            prod._importedFirebaseId = newRef.key;
+                            const initAir = prod.airStock !== null ? prod.airStock : 0;
+                            const initSea = prod.seaStock !== null ? prod.seaStock : 0;
+                            const initTotal = (prod.airStock !== null || prod.seaStock !== null) ? (initAir + initSea) : (prod.quantity || 0);
+                            const recordPayload = {
+                                name: prod.name,
+                                sku: prod.sku,
+                                aliasSkus: prod.aliasSkus || [],
+                                boxQty: prod.boxQty,
+                                pricingMode: prod.pricingMode || "per_piece",
+                                airStock: initAir,
+                                seaStock: initSea,
+                                airPending: 0,
+                                seaPending: 0,
+                                quantity: initTotal,
+                                qty: initTotal,
+                                airCost: prod.airCost,
+                                seaCost: prod.seaCost,
+                                catalogCost: prod.catalogCost,
+                                costBasis: prod.costBasis,
+                                ocrKeywords: prod.ocrKeywords || "",
+                                location: prod.location || defaultLocation,
+                                status: prod.status || defaultStatus,
+                                operator: prod.operator || defaultOperator,
+                                note: prod.note,
+                                remark: prod.note,
+                                images,
+                                imageUrl: images[0]?.url || "",
+                                storagePath: images[0]?.storagePath || "",
+                                isDeleted: false,
+                                createdAt: ts,
+                                updatedAt: ts
+                            };
+                            if (prod._importedFirebaseId) {
+                                await update(dbRef(db, `products/${prod._importedFirebaseId}`), recordPayload);
+                            } else {
+                                const newRef = push(productsRef);
+                                await set(newRef, recordPayload);
+                                prod._importedFirebaseId = newRef.key;
+                                createdNewCount += 1;
+                            }
                         }
                     } catch (err) {
                         newFailures.push({ type: "product", label: `${prod.name} (${prod.sku || prod.rowNo})`, error: err?.code || err?.message || "写入失败", payload: prod });
@@ -5490,14 +5670,14 @@ service firebase.storage {
                         const pct = productsToWrite.length > 0 ? 80 + Math.round((writtenCount / productsToWrite.length) * 20) : 100;
                         importProgressBar.style.width = `${pct}%`;
                         importProgressPct.textContent = `${pct}%`;
-                        importProgressItems.textContent = `已写入商品：${writtenCount} / ${productsToWrite.length}`;
+                        importProgressItems.textContent = `已处理商品：${writtenCount} / ${productsToWrite.length}（更新 ${updatedExistingCount} · 新增 ${createdNewCount}）`;
                     }
                 });
 
                 lastImportFailures = newFailures;
                 renderImportFailures();
-                importProgressStage.textContent = newFailures.length === 0 ? "全部导入完成！" : `导入完成，其中 ${newFailures.length} 项失败可点击重试`;
-                showToast(newFailures.length === 0 ? `批量导入成功！共写入 ${writtenCount} 件商品` : `导入完成，有 ${newFailures.length} 项失败可重试`, newFailures.length === 0 ? "success" : "warning");
+                importProgressStage.textContent = newFailures.length === 0 ? `全部导入完成！（更新 ${updatedExistingCount} 件，新增 ${createdNewCount} 件）` : `导入完成，其中 ${newFailures.length} 项失败可点击重试`;
+                showToast(newFailures.length === 0 ? `批量导入成功：更新 ${updatedExistingCount} 件、新增 ${createdNewCount} 件` : `导入完成，有 ${newFailures.length} 项失败可重试`, newFailures.length === 0 ? "success" : "warning");
             } finally {
                 importRunning = false;
                 startImportBtn.disabled = false;
@@ -5603,20 +5783,118 @@ service firebase.storage {
         startImportBtn.addEventListener("click", () => executeBatchImport(false));
         retryImportBtn.addEventListener("click", () => executeBatchImport(true));
 
-        // ==================== Excel (.xlsx) & CSV 升级导出（新增 6 列） ====================
+        // ==================== 标准批量导入模板生成 + Excel (.xlsx) & CSV 批量导出 ====================
         function formatTodayDateForFile() {
             const now = new Date();
             const pad = (n) => String(n).padStart(2, "0");
             return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
         }
 
+        function downloadStandardImportTemplate() {
+            if (typeof window.XLSX === "undefined") {
+                showToast("Excel 组件仍在加载中，请稍候重试", "warning");
+                return;
+            }
+            const templateHeaders = [
+                "商品名称",
+                "SKU/货号",
+                "旧别名SKU(aliasSkus)",
+                "每盒件数",
+                "计价模式(pricingMode)",
+                "空运成本($)",
+                "海运成本($)",
+                "未分渠道原价($)",
+                "成本口径",
+                "空运库存(airStock)",
+                "海运库存(seaStock)",
+                "库位/批次",
+                "状态",
+                "包装英文关键词(ocrKeywords)",
+                "操作人",
+                "备注"
+            ];
+            const sampleRows = [
+                [
+                    "【示例】积木猫豫滨（请删除示例行或直接向下填写）",
+                    "DEMO-JMMYB",
+                    "H-DEMO-JMMYB",
+                    12,
+                    "per_piece",
+                    2.14,
+                    1.34,
+                    1.40,
+                    "标准空海运双价",
+                    0,
+                    0,
+                    "A区-01货架",
+                    "已入库",
+                    "Squishy Cat Block Toy",
+                    "仓库管理员",
+                    "单件计价示例：若与库内已有 SKU 一致，导入时将自动更新成本并保留原云端高清图"
+                ],
+                [
+                    "【示例】三丽鸥盲盒笔整盒装（12支/盒）",
+                    "DEMO-PENBOX",
+                    "",
+                    12,
+                    "per_box",
+                    6.80,
+                    4.20,
+                    "",
+                    "整盒批次价",
+                    0,
+                    0,
+                    "B区-03货架",
+                    "待入库",
+                    "Sanrio Blind Box Pen Set",
+                    "仓库管理员",
+                    "整盒/套计价示例：pricingMode 填 per_box"
+                ]
+            ];
+
+            const wsTemplate = window.XLSX.utils.aoa_to_sheet([templateHeaders, ...sampleRows]);
+            wsTemplate["!cols"] = [
+                { wch: 28 }, { wch: 16 }, { wch: 18 }, { wch: 10 }, { wch: 20 },
+                { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 14 },
+                { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 26 }, { wch: 12 }, { wch: 36 }
+            ];
+
+            const guideRows = [
+                ["RLWarehouse 标准批量导入 / 导出模板填写说明"],
+                ["字段名称", "是否必填", "填写规范与说明"],
+                ["商品名称", "必填", "商品中文/英文展示名称；以【示例】开头的行会在导入时自动跳过"],
+                ["SKU/货号", "强烈建议必填", "唯一商品编码；勾选「按 SKU 智能匹配更新」时，命中已有 SKU（含旧别名）将直接更新而不重复建档，且完整保留云端原有高清图"],
+                ["旧别名SKU(aliasSkus)", "选填", "多个旧编码用英文逗号分隔，如 H-JMMYB, DP-001"],
+                ["每盒件数", "选填（默认 1）", "正整数，表示一盒内含多少个单件，如 12"],
+                ["计价模式(pricingMode)", "选填（默认 per_piece）", "单件计价填 per_piece，整盒/整套计价填 per_box（也兼容中文“整盒”）"],
+                ["空运成本($)", "选填", "空运单件美元成本（纯数字，不含 $ 符号），如 2.14"],
+                ["海运成本($)", "选填", "海运单件美元成本（纯数字，不含 $ 符号），如 1.34"],
+                ["未分渠道原价($)", "选填", "历史目录基准成本（保留给 RLLiveProfit 兼容，留空不覆盖）"],
+                ["成本口径", "选填", "如：标准空海运双价 / 空运批次价 / 海运批次价"],
+                ["空运库存 / 海运库存", "选填（更新已有品不覆盖）", "新建商品时的初始库存；日常入库建议走「待入库管理」分批入库"],
+                ["库位/批次", "选填", "如 A区-01货架，留空则采用导入弹窗的默认库位"],
+                ["状态", "选填", "支持：已入库 / 待入库 / 异常件"],
+                ["包装英文关键词(ocrKeywords)", "选填", "用于拍照搜图与关键词检索的包装英文词"],
+                ["图片导入提示", "支持内嵌原图", "如需随表导入新图，可直接将图片嵌入到「商品标准模板」对应行的右侧单元格中，导入时系统会自动按行提取压缩上传；批量改价无需放图，原有云端高清图会自动保留"]
+            ];
+            const wsGuide = window.XLSX.utils.aoa_to_sheet(guideRows);
+            wsGuide["!cols"] = [{ wch: 26 }, { wch: 22 }, { wch: 76 }];
+
+            const wb = window.XLSX.utils.book_new();
+            window.XLSX.utils.book_append_sheet(wb, wsTemplate, "商品标准模板");
+            window.XLSX.utils.book_append_sheet(wb, wsGuide, "填写说明");
+            const fileName = `RLWarehouse_标准批量导入模板_${formatTodayDateForFile()}.xlsx`;
+            window.XLSX.writeFile(wb, fileName);
+            showToast(`已下载标准模板：${fileName}`);
+        }
+
         function buildExportRows(records) {
             const headers = [
-                "创建时间", "商品名称", "SKU/货号", "每盒件数", "计价模式(pricingMode)",
+                "创建时间", "商品名称", "SKU/货号", "旧别名SKU(aliasSkus)", "每盒件数", "计价模式(pricingMode)",
                 "总库存", "空运库存(airStock)", "海运库存(seaStock)",
                 "空运待入库(airPending)", "海运待入库(seaPending)",
-                "库位/批次", "状态", "空运成本($)", "海运成本($)", "目录成本($)", "成本口径",
-                "包装英文关键词(ocrKeywords)", "操作人", "备注", "照片总数", "图片链接"
+                "库位/批次", "状态", "空运成本($)", "海运成本($)", "未分渠道原价($)", "成本口径",
+                "包装英文关键词(ocrKeywords)", "操作人", "备注", "异常审核备注", "照片总数", "图片链接"
             ];
 
             const rows = records.map((item) => {
@@ -5629,6 +5907,7 @@ service firebase.storage {
                     formatDateTime(item.createdAt),
                     item.name || "",
                     item.sku || "",
+                    (item.aliasSkus || []).join(", "),
                     item.boxQty || 1,
                     item.pricingMode || "per_piece",
                     item.quantity ?? 0,
@@ -5637,7 +5916,7 @@ service firebase.storage {
                     livePending.airPending || 0,
                     livePending.seaPending || 0,
                     item.location || "",
-                    item.status || "待入库",
+                    item.pendingReview ? "异常待审核" : (item.status || "待入库"),
                     item.airCost !== null ? item.airCost : "",
                     item.seaCost !== null ? item.seaCost : "",
                     item.catalogCost !== null ? item.catalogCost : "",
@@ -5645,6 +5924,7 @@ service firebase.storage {
                     item.ocrKeywords || "",
                     item.operator || "",
                     item.note || "",
+                    item.reviewReason || "",
                     imgs.length,
                     imgCell
                 ];
@@ -5652,19 +5932,24 @@ service firebase.storage {
             return { headers, rows };
         }
 
-        function exportRecordsToXlsx(records, isFilteredMode = false) {
+        function exportRecordsToXlsx(records, isFilteredMode = false, customLabel = "") {
             if (!records || records.length === 0) { showToast("当前没有可导出的商品记录", "warning"); return; }
             if (typeof window.XLSX === "undefined") { showToast("Excel 导出库仍在加载中，请稍候重试", "warning"); return; }
             const { headers, rows } = buildExportRows(records);
             const ws = window.XLSX.utils.aoa_to_sheet([headers, ...rows]);
+            ws["!cols"] = [
+                { wch: 17 }, { wch: 24 }, { wch: 16 }, { wch: 20 }, { wch: 10 }, { wch: 16 },
+                { wch: 9 }, { wch: 12 }, { wch: 12 }, { wch: 13 }, { wch: 13 },
+                { wch: 14 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 13 }, { wch: 14 },
+                { wch: 22 }, { wch: 10 }, { wch: 22 }, { wch: 20 }, { wch: 9 }, { wch: 34 }
+            ];
             const wb = window.XLSX.utils.book_new();
             window.XLSX.utils.book_append_sheet(wb, ws, "库存明细");
 
             const hasFilter = Boolean(searchKeyword || activeStatusFilter !== "ALL");
             const dateStr = formatTodayDateForFile();
-            const fileName = (isFilteredMode && hasFilter)
-                ? `RLWarehouse_库存记录_筛选_${dateStr}.xlsx`
-                : `RLWarehouse_库存记录_${dateStr}.xlsx`;
+            const suffix = customLabel ? `_${customLabel}` : ((isFilteredMode && hasFilter) ? "_筛选" : "");
+            const fileName = `RLWarehouse_库存记录${suffix}_${dateStr}.xlsx`;
             window.XLSX.writeFile(wb, fileName);
             showToast(`已导出 ${records.length} 条记录至 ${fileName}`);
         }
@@ -5713,8 +5998,12 @@ service firebase.storage {
             if (isHidden) {
                 const fLen = getFilteredProducts().length;
                 const aLen = allProducts.length;
+                const sLen = getInStockBaseList().length;
+                const rLen = reviewProducts.length;
                 exportXlsxFilteredBadge.textContent = fLen;
                 exportXlsxAllBadge.textContent = aLen;
+                exportXlsxInstockBadge.textContent = sLen;
+                exportXlsxReviewBadge.textContent = rLen;
                 exportFilteredBadge.textContent = fLen;
                 exportAllBadge.textContent = aLen;
                 exportDropdown.classList.remove("hidden");
@@ -5724,8 +6013,13 @@ service firebase.storage {
             }
         });
 
+        downloadTemplateXlsxBtn.addEventListener("click", () => { closeExportDropdown(); downloadStandardImportTemplate(); });
+        modalDownloadTemplateBtn.addEventListener("click", downloadStandardImportTemplate);
+        menuOpenImportBtn.addEventListener("click", () => { closeExportDropdown(); openImportModal(); });
         exportXlsxFilteredBtn.addEventListener("click", () => { closeExportDropdown(); exportRecordsToXlsx(getFilteredProducts(), true); });
         exportXlsxAllBtn.addEventListener("click", () => { closeExportDropdown(); exportRecordsToXlsx(allProducts, false); });
+        exportXlsxInstockBtn.addEventListener("click", () => { closeExportDropdown(); exportRecordsToXlsx(getInStockBaseList(), false, "现有库存"); });
+        exportXlsxReviewBtn.addEventListener("click", () => { closeExportDropdown(); exportRecordsToXlsx(reviewProducts, false, "待审核异常"); });
         exportFilteredBtn.addEventListener("click", () => { closeExportDropdown(); exportRecordsToCsv(getFilteredProducts(), true); });
         exportAllBtn.addEventListener("click", () => { closeExportDropdown(); exportRecordsToCsv(allProducts, false); });
 
@@ -5981,7 +6275,7 @@ service firebase.storage {
             if (e.key !== "Enter") return;
             e.preventDefault();
             searchKeyword = searchInput.value.trim();
-            visibleLimit = PAGE_SIZE;
+            currentPage = 1;
             clearSearchBtn.classList.toggle("hidden", !searchKeyword);
             renderProductList();
             if (searchKeyword) {
@@ -6196,8 +6490,68 @@ service firebase.storage {
             else if (!productModal.classList.contains("hidden")) closeProductModal();
         });
 
-        // 分页 & 回到顶部
-        loadMoreBtn.addEventListener("click", () => { visibleLimit += PAGE_SIZE; renderProductList(); });
+        // 标准页码分页控制（支持每页 50 / 100 / 200 切换 + 页码跳转） & 回到顶部
+        function syncPageSizeButtonsUI() {
+            if (!pageSizeGroup) return;
+            pageSizeGroup.querySelectorAll(".page-size-btn").forEach((btn) => {
+                const active = Number(btn.dataset.pageSize) === currentPageSize;
+                btn.className = active
+                    ? "page-size-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-sm transition cursor-pointer tabular-nums"
+                    : "page-size-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer tabular-nums";
+            });
+        }
+        syncPageSizeButtonsUI();
+
+        function goToProductPage(targetPage, scrollTop = true) {
+            const total = getFilteredProducts().length;
+            const totalPages = Math.max(1, Math.ceil(total / currentPageSize));
+            currentPage = Math.max(1, Math.min(totalPages, parseInt(targetPage, 10) || 1));
+            renderProductList();
+            if (scrollTop) {
+                const topEl = document.getElementById("product-list");
+                if (topEl) {
+                    const y = Math.max(0, topEl.getBoundingClientRect().top + window.scrollY - 120);
+                    window.scrollTo({ top: y, behavior: "smooth" });
+                } else {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+            }
+        }
+
+        pageSizeGroup.addEventListener("click", (e) => {
+            const btn = e.target.closest(".page-size-btn");
+            if (!btn) return;
+            const nextSize = Number(btn.dataset.pageSize);
+            if (!ALLOWED_PAGE_SIZES.includes(nextSize) || nextSize === currentPageSize) return;
+            currentPageSize = nextSize;
+            localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(currentPageSize));
+            currentPage = 1;
+            syncPageSizeButtonsUI();
+            renderProductList();
+            showToast(`已切换为每页显示 ${currentPageSize} 个商品卡`);
+        });
+
+        pageFirstBtn.addEventListener("click", () => goToProductPage(1));
+        pagePrevBtn.addEventListener("click", () => goToProductPage(currentPage - 1));
+        pageNextBtn.addEventListener("click", () => goToProductPage(currentPage + 1));
+        pageLastBtn.addEventListener("click", () => {
+            const totalPages = Math.max(1, Math.ceil(getFilteredProducts().length / currentPageSize));
+            goToProductPage(totalPages);
+        });
+        pageNumbersWrap.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-go-page]");
+            if (!btn) return;
+            goToProductPage(Number(btn.dataset.goPage));
+        });
+        pageJumpBtn.addEventListener("click", () => {
+            const val = parseInt(pageJumpInput.value, 10);
+            if (!val || val < 1) { pageJumpInput.focus(); return; }
+            goToProductPage(val);
+            pageJumpInput.value = "";
+        });
+        pageJumpInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); pageJumpBtn.click(); }
+        });
         window.addEventListener("scroll", () => {
             if (!statusPopover.classList.contains("hidden")) closeStatusPopover();
             const show = window.scrollY > 360;
@@ -6407,13 +6761,13 @@ service firebase.storage {
                         </div>
                     ` : ""}
 
-                    <!-- 异常待审核勾选栏（勾选后自动移出主库并跳转至「待审核」页面） -->
+                    <!-- 异常待审核勾选栏（勾选后移出主库转入「待审核」，停留在当前页面不跳转） -->
                     <div class="px-3.5 sm:px-4 py-1.5 bg-rose-50/45 border-t border-rose-100/70 flex items-center justify-between gap-2">
                         <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-700 hover:text-rose-800 cursor-pointer select-none">
                             <input type="checkbox" data-review-flag-id="${safeId}" class="w-3.5 h-3.5 accent-rose-600 rounded cursor-pointer">
                             <span>异常待审核</span>
                         </label>
-                        <span class="text-[10px] text-slate-400">勾选即转入待审核页</span>
+                        <span class="text-[10px] text-slate-400">勾选移入待审核（留在本页）</span>
                     </div>
 
                     <!-- 底部操作区：+待入库 / 盘点校准 / 编辑 / 删除 -->
@@ -6459,17 +6813,44 @@ service firebase.storage {
                 return;
             }
 
-            const displayedList = list.slice(0, visibleLimit);
-            const hasMore = list.length > displayedList.length;
+            const totalCount = list.length;
+            const totalPages = Math.max(1, Math.ceil(totalCount / currentPageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            const startIdx = (currentPage - 1) * currentPageSize;
+            const endIdx = Math.min(startIdx + currentPageSize, totalCount);
+            const displayedList = list.slice(startIdx, endIdx);
+
             paginationBar.classList.remove("hidden");
-            if (hasMore) {
-                loadMoreBtn.classList.remove("hidden");
-                loadMoreText.textContent = `加载更多（已显示 ${displayedList.length} / ${list.length} 条）`;
-                paginationHint.textContent = `每次加载 ${PAGE_SIZE} 条，统计卡片已汇总全部有效库存`;
+            syncPageSizeButtonsUI();
+            paginationHint.textContent = `第 ${currentPage} / ${totalPages} 页 · 显示第 ${startIdx + 1}-${endIdx} 条（共 ${totalCount} 条）`;
+            pageFirstBtn.disabled = currentPage <= 1;
+            pagePrevBtn.disabled = currentPage <= 1;
+            pageNextBtn.disabled = currentPage >= totalPages;
+            pageLastBtn.disabled = currentPage >= totalPages;
+            pageJumpInput.max = String(totalPages);
+
+            // 生成智能省略页码按钮（最多展示 7 个槽位）
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let p = 1; p <= totalPages; p++) pages.push(p);
             } else {
-                loadMoreBtn.classList.add("hidden");
-                paginationHint.textContent = `已加载全部 ${list.length} 条记录`;
+                pages.push(1);
+                if (currentPage > 3) pages.push("...");
+                const from = Math.max(2, currentPage - 1);
+                const to = Math.min(totalPages - 1, currentPage + 1);
+                for (let p = from; p <= to; p++) pages.push(p);
+                if (currentPage < totalPages - 2) pages.push("...");
+                pages.push(totalPages);
             }
+            pageNumbersWrap.innerHTML = pages.map((p) => {
+                if (p === "...") {
+                    return `<span class="px-1.5 text-xs text-slate-400 select-none">…</span>`;
+                }
+                const active = p === currentPage;
+                return `<button type="button" data-go-page="${p}" class="min-w-[32px] h-8 px-2 rounded-lg text-xs font-bold tabular-nums transition cursor-pointer ${active ? "bg-blue-600 text-white shadow-sm" : "bg-white hover:bg-slate-100 text-slate-700 border border-slate-200"}">${p}</button>`;
+            }).join("");
 
             productListEl.innerHTML = displayedList.map((item) => renderProductCardHtml(item)).join("");
         }
@@ -6582,7 +6963,7 @@ service firebase.storage {
                 searchKeyword = "";
                 searchInput.value = "";
                 clearSearchBtn.classList.add("hidden");
-                visibleLimit = PAGE_SIZE;
+                currentPage = 1;
                 setActiveStatusChip("ALL");
                 renderProductList();
                 return;
@@ -6634,9 +7015,8 @@ service firebase.storage {
                     reviewLogs: nextLogs,
                     updatedAt: now
                 });
-                switchMainTab("review");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-                showToast(`已将「${item.name || item.sku}」转入「待审核」页面，请人工复核`, "warning");
+                // 保持留在当前页面与浏览位置，不强制跳转至其他界面
+                showToast(`已将「${item.name || item.sku}」转入「待审核」（可点击顶栏随时复核）`, "warning");
             } catch (err) {
                 console.error("标记异常待审核失败:", err);
                 if (checkboxEl) {
@@ -6905,20 +7285,20 @@ service firebase.storage {
         statusFilterBar.addEventListener("click", (e) => {
             const chip = e.target.closest(".filter-chip");
             if (!chip) return;
-            visibleLimit = PAGE_SIZE;
+            currentPage = 1;
             setActiveStatusChip(chip.dataset.status);
             renderProductList();
         });
         searchInput.addEventListener("input", (e) => {
             searchKeyword = e.target.value.trim();
-            visibleLimit = PAGE_SIZE;
+            currentPage = 1;
             clearSearchBtn.classList.toggle("hidden", !searchKeyword);
             renderProductList();
         });
         clearSearchBtn.addEventListener("click", () => {
             searchKeyword = "";
             searchInput.value = "";
-            visibleLimit = PAGE_SIZE;
+            currentPage = 1;
             clearSearchBtn.classList.add("hidden");
             searchInput.focus();
             renderProductList();
