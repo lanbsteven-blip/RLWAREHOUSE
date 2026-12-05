@@ -326,11 +326,14 @@
                 </div>
             </div>
 
-            <!-- 状态快捷筛选胶囊（已彻底移除「退货质检」，新增「待补全成本/资料」） -->
+            <!-- 状态快捷筛选胶囊（新增「📺 直播回传待补」与「待补全成本/资料」） -->
             <div class="flex items-center justify-between gap-2">
                 <div id="status-filter-bar" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1">
                     <button type="button" data-status="ALL" class="filter-chip active shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer bg-slate-900 text-white shadow-sm">
                         全部 <span class="chip-count ml-0.5 opacity-80">0</span>
+                    </button>
+                    <button type="button" data-status="LIVE_BACKFILL" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200 hover:bg-fuchsia-100">
+                        📺 直播回传待补 <span class="chip-count ml-0.5 font-bold">0</span>
                     </button>
                     <button type="button" data-status="待入库" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700">
                         <span class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 mr-1 align-middle"></span>待入库 <span class="chip-count ml-0.5 opacity-75">0</span>
@@ -622,9 +625,21 @@
                     当前待审 <strong id="review-filtered-count" class="text-rose-600">0</strong> 件
                 </span>
             </div>
+            <!-- 待审核子筛选：区分直播回传待补 vs 普通异常件 -->
+            <div id="review-filter-bar" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5">
+                <button type="button" data-review-mode="ALL" class="review-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer">
+                    全部待审核 <span class="review-cnt ml-0.5 opacity-80">0</span>
+                </button>
+                <button type="button" data-review-mode="LIVE_BACKFILL" class="review-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200 hover:bg-fuchsia-100 transition cursor-pointer">
+                    📺 直播回传待补 <span class="review-cnt ml-0.5 font-bold">0</span>
+                </button>
+                <button type="button" data-review-mode="NORMAL" class="review-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer">
+                    普通异常件 <span class="review-cnt ml-0.5 opacity-75">0</span>
+                </button>
+            </div>
             <p class="text-[11px] text-slate-500 flex items-center gap-1.5">
                 <i class="fa-solid fa-circle-info text-rose-500"></i>
-                <span>商品在主库勾选「异常待审核」后会自动隔离至本页；人工核对高清大图、修改价格/档案无误后，点击「审核通过 · 放回库中」即可恢复正常库存展示。</span>
+                <span>直播回传待补草稿与异常品均自动隔离至本页（直播审单端已屏蔽）；可补价改编码后一键转正，或直接「合并至已有商品」防重复建档。</span>
             </p>
         </section>
 
@@ -673,6 +688,26 @@
                 <!-- 表单滚动内容区 -->
                 <form id="product-form" class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
                     <input type="hidden" id="edit-product-id" value="">
+
+                    <!-- 直播回传草稿提示横幅（展示成交参考与合并至老品入口） -->
+                    <div id="modal-live-backfill-banner" class="hidden rounded-2xl border border-fuchsia-200 bg-gradient-to-r from-fuchsia-50 to-indigo-50/70 p-3.5 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span id="modal-live-source-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-fuchsia-600 text-white text-[11px] font-bold shadow-sm">
+                                    📺 直播回传
+                                </span>
+                                <span id="modal-needs-price-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold">
+                                    ⏳ 待补价格
+                                </span>
+                            </div>
+                            <button id="modal-merge-draft-btn" type="button"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold shadow-sm transition cursor-pointer">
+                                <i class="fa-solid fa-code-merge text-[10px]"></i>
+                                <span>🔗 合并至已有商品</span>
+                            </button>
+                        </div>
+                        <p id="modal-live-ref-note" class="text-xs text-fuchsia-950 font-medium leading-relaxed break-words"></p>
+                    </div>
 
                     <!-- 多角度图库管理区（最多 16 张） -->
                     <div class="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 space-y-3">
@@ -753,6 +788,7 @@
                                 <span>扫条码</span>
                             </button>
                         </div>
+                        <div id="modal-sku-alias-hint" class="hidden mt-1.5 text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5"></div>
                     </div>
 
                     <!-- 计价模式防算错 + 每盒件数 -->
@@ -935,10 +971,103 @@
                         <span id="submit-continue-text" class="hidden sm:inline">保存并继续拍下一件</span>
                         <span id="submit-continue-text-mobile" class="sm:hidden">保存并连拍</span>
                     </button>
+                    <button id="submit-approve-btn" type="button"
+                        class="hidden flex-1 py-2.5 px-3 sm:px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/25 flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                        <i class="fa-solid fa-circle-check text-xs"></i>
+                        <span>✅ 保存并审核转正</span>
+                    </button>
                     <button id="submit-product-btn" type="submit" form="product-form"
                         class="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-md shadow-blue-600/20 flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
                         <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
                         <span id="submit-btn-text">保存并关闭</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 防重复建档：合并草稿至已有老商品弹窗 ==================== -->
+    <div id="merge-draft-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="merge-draft-title">
+        <div id="merge-draft-backdrop" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm"></div>
+        <div class="fixed inset-0 z-10 flex items-end sm:items-center justify-center sm:p-4 pointer-events-none">
+            <div class="pointer-events-auto w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <i class="fa-solid fa-code-merge text-sm"></i>
+                        </div>
+                        <div>
+                            <h3 id="merge-draft-title" class="text-base font-bold text-slate-900">🔗 合并至已有老商品</h3>
+                            <p class="text-[11px] text-slate-400">自动沉淀临时 SKU 到别名库并保留 mergedIntoId 指针，直播端订单无缝过户</p>
+                        </div>
+                    </div>
+                    <button id="close-merge-draft-btn" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                    <input id="merge-src-id" type="hidden">
+                    <input id="merge-target-id" type="hidden">
+
+                    <!-- 当前待合并草稿卡片 -->
+                    <div class="rounded-2xl border border-fuchsia-200 bg-fuchsia-50/50 p-3 space-y-1.5">
+                        <p class="text-[11px] font-bold text-fuchsia-800">当前草稿（合并后将软删并保留 mergedIntoId 指向目标商品）</p>
+                        <div class="flex items-center gap-3">
+                            <img id="merge-src-img" src="" alt="" class="hidden w-12 h-12 rounded-xl object-cover bg-slate-100 border border-fuchsia-200 flex-shrink-0">
+                            <div id="merge-src-placeholder" class="w-12 h-12 rounded-xl bg-white border border-fuchsia-200 text-fuchsia-300 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>
+                            <div class="min-w-0 flex-1">
+                                <p id="merge-src-name" class="text-xs sm:text-sm font-bold text-slate-900 truncate"></p>
+                                <p id="merge-src-meta" class="text-[11px] font-mono text-slate-500 truncate mt-0.5"></p>
+                            </div>
+                        </div>
+                        <p id="merge-src-note" class="hidden text-[11px] text-fuchsia-900 bg-white/80 rounded-lg px-2.5 py-1.5 border border-fuchsia-100 break-words"></p>
+                    </div>
+
+                    <!-- 搜索并选择目标已有老商品 -->
+                    <div class="space-y-2">
+                        <label for="merge-target-search" class="block text-xs font-bold text-slate-700">搜索仓库已有目标老商品（按品名 / SKU / 旧别名）</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input id="merge-target-search" type="text" autocomplete="off"
+                                placeholder="输入老商品名称、SKU 或旧 H- 编码检索..."
+                                class="w-full h-[40px] pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 focus:bg-white">
+                        </div>
+
+                        <div id="merge-target-list" class="max-h-52 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white"></div>
+                    </div>
+
+                    <!-- 已选目标老商品确认卡 -->
+                    <div id="merge-selected-box" class="hidden rounded-2xl border-2 border-indigo-300 bg-indigo-50/50 p-3 flex items-center gap-3">
+                        <img id="merge-target-img" src="" alt="" class="hidden w-12 h-12 rounded-xl object-cover bg-slate-100 border border-indigo-200 flex-shrink-0">
+                        <div id="merge-target-placeholder" class="w-12 h-12 rounded-xl bg-white text-indigo-300 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[10px] font-bold text-indigo-600 uppercase">已选定目标老商品</p>
+                            <p id="merge-target-name" class="text-xs sm:text-sm font-bold text-slate-900 truncate"></p>
+                            <p id="merge-target-meta" class="text-[11px] text-slate-600 truncate mt-0.5"></p>
+                        </div>
+                        <button id="merge-clear-target-btn" type="button" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 cursor-pointer">重选</button>
+                    </div>
+
+                    <!-- 是否追加直播实拍图 -->
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+                        <input id="merge-append-images-cb" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-indigo-600 rounded cursor-pointer flex-shrink-0">
+                        <div class="text-xs leading-relaxed">
+                            <span class="font-bold text-slate-800">将草稿中的图片追加至目标老商品图库（自动打标「🎥 直播实拍」）</span>
+                            <p class="text-[11px] text-slate-500 mt-0.5">保留目标老商品原有封面主图与全部高清角度图，按 URL 去重追加（上限 16 张）。</p>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5 flex-shrink-0 pb-safe">
+                    <button id="cancel-merge-draft-btn" type="button"
+                        class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer">取消</button>
+                    <button id="confirm-merge-draft-btn" type="button" disabled
+                        class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-code-merge text-xs"></i>
+                        <span>确认合并至老商品</span>
                     </button>
                 </div>
             </div>
@@ -1988,7 +2117,11 @@ service firebase.storage {
         const STORAGE_IDLE_TIMEOUT_MS = 8000;
         const STORAGE_TOTAL_TIMEOUT_MS = 22000;
 
+        const STANDARD_FORM_TAGS = [
+            "📦 整盒", "🧩 散件", "🔍 开盒细节", "🎥 直播实拍"
+        ];
         const ANGLE_TAGS = [
+            ...STANDARD_FORM_TAGS,
             "角度 1", "角度 2", "角度 3", "角度 4", "角度 5", "角度 6",
             "开盒全貌", "单件细节", "外箱唛头"
         ];
@@ -2035,6 +2168,7 @@ service firebase.storage {
 
         // 待审核页筛选状态
         let reviewSearchKeyword = "";
+        let reviewSubFilter = "ALL";        // "ALL" | "LIVE_BACKFILL" | "NORMAL"
 
         // 待入库页筛选状态
         let inboundStatusFilter = "ACTIVE"; // "ACTIVE" | "pending" | "partial" | "completed" | "ALL"
@@ -2118,6 +2252,7 @@ service firebase.storage {
         const reviewStatWithStock = document.getElementById("review-stat-with-stock");
         const reviewStatToday = document.getElementById("review-stat-today");
         const reviewSearchInput = document.getElementById("review-search-input");
+        const reviewFilterBar = document.getElementById("review-filter-bar");
         const reviewFilteredCount = document.getElementById("review-filtered-count");
         const reviewListEl = document.getElementById("review-list");
 
@@ -2186,6 +2321,36 @@ service firebase.storage {
         const modalTitleIcon = document.getElementById("modal-title-icon");
         const productForm = document.getElementById("product-form");
         const editProductIdInput = document.getElementById("edit-product-id");
+        const modalLiveBackfillBanner = document.getElementById("modal-live-backfill-banner");
+        const modalLiveSourceBadge = document.getElementById("modal-live-source-badge");
+        const modalNeedsPriceBadge = document.getElementById("modal-needs-price-badge");
+        const modalLiveRefNote = document.getElementById("modal-live-ref-note");
+        const modalMergeDraftBtn = document.getElementById("modal-merge-draft-btn");
+        const modalSkuAliasHint = document.getElementById("modal-sku-alias-hint");
+        const submitApproveBtn = document.getElementById("submit-approve-btn");
+
+        // 合并草稿至已有老商品弹窗
+        const mergeDraftModal = document.getElementById("merge-draft-modal");
+        const mergeDraftBackdrop = document.getElementById("merge-draft-backdrop");
+        const closeMergeDraftBtn = document.getElementById("close-merge-draft-btn");
+        const cancelMergeDraftBtn = document.getElementById("cancel-merge-draft-btn");
+        const mergeSrcIdInput = document.getElementById("merge-src-id");
+        const mergeTargetIdInput = document.getElementById("merge-target-id");
+        const mergeSrcImg = document.getElementById("merge-src-img");
+        const mergeSrcPlaceholder = document.getElementById("merge-src-placeholder");
+        const mergeSrcName = document.getElementById("merge-src-name");
+        const mergeSrcMeta = document.getElementById("merge-src-meta");
+        const mergeSrcNote = document.getElementById("merge-src-note");
+        const mergeTargetSearch = document.getElementById("merge-target-search");
+        const mergeTargetList = document.getElementById("merge-target-list");
+        const mergeSelectedBox = document.getElementById("merge-selected-box");
+        const mergeTargetImg = document.getElementById("merge-target-img");
+        const mergeTargetPlaceholder = document.getElementById("merge-target-placeholder");
+        const mergeTargetName = document.getElementById("merge-target-name");
+        const mergeTargetMeta = document.getElementById("merge-target-meta");
+        const mergeClearTargetBtn = document.getElementById("merge-clear-target-btn");
+        const mergeAppendImagesCb = document.getElementById("merge-append-images-cb");
+        const confirmMergeDraftBtn = document.getElementById("confirm-merge-draft-btn");
 
         const cameraInput = document.getElementById("camera-input");
         const galleryInput = document.getElementById("gallery-input");
@@ -2635,8 +2800,13 @@ service firebase.storage {
             const reviewLogs = raw.reviewLogs
                 ? (Array.isArray(raw.reviewLogs) ? raw.reviewLogs : Object.values(raw.reviewLogs))
                 : [];
+            const source = raw.source ? String(raw.source).trim() : "";
+            const liveBackfill = raw.liveBackfill === true;
+            const needsPrice = raw.needsPrice === true;
+            const livePricePending = raw.livePricePending === true;
+            const needsReview = raw.needsReview === true;
             const isDeleted = raw.isDeleted === true || raw.deleted === true;
-            const isPendingReview = raw.reviewStatus === "pending" || raw.pendingReview === true;
+            const isPendingReview = raw.reviewStatus === "pending" || raw.pendingReview === true || (needsReview && raw.reviewStatus !== "approved");
             const reviewStatus = isPendingReview ? "pending" : "approved";
             const excludeFromLive = (isDeleted || isPendingReview) ? true : (raw.excludeFromLive === true);
             const expectedReviewStatus = isPendingReview ? "pending" : "approved";
@@ -2649,6 +2819,11 @@ service firebase.storage {
                 sku: raw.sku ? String(raw.sku) : "",
                 aliasSkus,
                 aliasSkusText,
+                source,
+                liveBackfill,
+                needsPrice,
+                livePricePending,
+                needsReview,
                 boxQty: Number.isFinite(boxQtyVal) && boxQtyVal >= 1 ? boxQtyVal : 1,
                 pricingMode,
                 hasSplitStock,
@@ -2691,6 +2866,45 @@ service firebase.storage {
                 createdAt: Number(raw.createdAt) || 0,
                 updatedAt: Number(raw.updatedAt) || 0
             };
+        }
+
+        function hasValidProductPrice(item) {
+            if (!item) return false;
+            return (item.airCost !== null && item.airCost > 0) ||
+                (item.seaCost !== null && item.seaCost > 0) ||
+                (item.catalogCost !== null && item.catalogCost > 0);
+        }
+
+        function isLiveBackfillSource(item) {
+            if (!item) return false;
+            return (item.source && item.source.toLowerCase() === "rlliveprofit") ||
+                item.liveBackfill === true ||
+                item.needsPrice === true ||
+                item.livePricePending === true;
+        }
+
+        function isLiveBackfillPending(item) {
+            if (!item || item.isDeleted) return false;
+            const fromLive = (item.source && item.source.toLowerCase() === "rlliveprofit") ||
+                item.liveBackfill === true ||
+                item.needsPrice === true ||
+                item.livePricePending === true;
+            if (!fromLive) return false;
+            return item.reviewStatus === "pending" || !hasValidProductPrice(item);
+        }
+
+        function getLiveBackfillPendingList() {
+            const seen = new Set();
+            const merged = [];
+            for (const item of [...reviewProducts, ...allProducts]) {
+                if (seen.has(item.id)) continue;
+                if (isLiveBackfillPending(item)) {
+                    seen.add(item.id);
+                    merged.push(item);
+                }
+            }
+            merged.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+            return merged;
         }
 
         function normalizeInboundBatch(id, raw) {
@@ -2798,6 +3012,7 @@ service firebase.storage {
         function syncBodyScrollLock() {
             const anyOpen = !isAppUnlocked ||
                 !productModal.classList.contains("hidden") ||
+                !mergeDraftModal.classList.contains("hidden") ||
                 !adjustStockModal.classList.contains("hidden") ||
                 !inboundCreateModal.classList.contains("hidden") ||
                 !inboundReceiveModal.classList.contains("hidden") ||
@@ -3088,7 +3303,17 @@ service firebase.storage {
                             </button>
                         </div>
                     </div>
-                    <div class="p-1.5 bg-white border-t border-slate-100">
+                    <div class="p-1.5 bg-white border-t border-slate-100 space-y-1.5">
+                        <!-- 4 个多形态快捷一键标签（整盒 / 散件 / 开盒细节 / 直播实拍） -->
+                        <div class="grid grid-cols-2 gap-1">
+                            ${STANDARD_FORM_TAGS.map((st) => {
+                                const isSel = img.tag === st;
+                                return `<button type="button" data-quick-img-tag="${escapeHtml(st)}" data-img-id="${escapeHtml(img.id)}"
+                                    class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold truncate border transition cursor-pointer ${isSel ? "bg-blue-600 text-white border-blue-600 shadow-sm" : "bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border-slate-200/80"}">
+                                    ${escapeHtml(st)}
+                                </button>`;
+                            }).join("")}
+                        </div>
                         <select data-img-tag-id="${escapeHtml(img.id)}"
                             class="w-full px-1.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-medium text-slate-700 focus:outline-none focus:border-blue-500">
                             ${buildTagOptionsHtml(img.tag)}
@@ -3165,6 +3390,15 @@ service firebase.storage {
         galleryInput.addEventListener("change", (e) => handleSelectedImageFiles(e.target.files));
 
         multiPhotoGrid.addEventListener("click", (e) => {
+            const tagBtn = e.target.closest("[data-quick-img-tag]");
+            if (tagBtn) {
+                const imgItem = pendingImages.find((x) => x.id === tagBtn.dataset.imgId);
+                if (imgItem) {
+                    imgItem.tag = tagBtn.dataset.quickImgTag;
+                    renderMultiPhotoEditor();
+                }
+                return;
+            }
             const btn = e.target.closest("[data-img-action]");
             if (!btn) return;
             const action = btn.dataset.imgAction;
@@ -3189,7 +3423,10 @@ service firebase.storage {
             const sel = e.target.closest("[data-img-tag-id]");
             if (!sel) return;
             const item = pendingImages.find((x) => x.id === sel.dataset.imgTagId);
-            if (item) item.tag = sel.value;
+            if (item) {
+                item.tag = sel.value;
+                renderMultiPhotoEditor();
+            }
         });
 
         function syncModalLiveReviewUI() {
@@ -3266,6 +3503,37 @@ service firebase.storage {
                 submitBtnText.textContent = "保存修改并同步";
                 submitContinueBtn.classList.add("hidden");
 
+                // 直播回传提示横幅 & 一键「保存并审核转正」按钮联动
+                const isLiveSrcItem = isLiveBackfillSource(editItem);
+                const showLiveBanner = isLiveSrcItem || editItem.pendingReview || editItem.reviewStatus === "pending";
+                const showApproveBtn = editItem.pendingReview || editItem.reviewStatus === "pending" || isLiveBackfillPending(editItem);
+                submitApproveBtn.classList.toggle("hidden", !showApproveBtn);
+                if (showLiveBanner) {
+                    modalLiveBackfillBanner.classList.remove("hidden");
+                    if (isLiveSrcItem) {
+                        modalLiveSourceBadge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-fuchsia-600 text-white text-[11px] font-bold shadow-sm";
+                        modalLiveSourceBadge.textContent = "📺 直播回传";
+                    } else {
+                        modalLiveSourceBadge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-bold shadow-sm";
+                        modalLiveSourceBadge.textContent = "⚠️ 异常待审核";
+                    }
+                    const needsPriceNow = !hasValidProductPrice(editItem) || editItem.needsPrice || editItem.livePricePending;
+                    modalNeedsPriceBadge.classList.toggle("hidden", !needsPriceNow);
+                    modalLiveRefNote.textContent = editItem.note
+                        ? (isLiveSrcItem ? `📌 直播成交核价参考：${editItem.note}` : `📌 备注参考：${editItem.note}`)
+                        : (isLiveSrcItem ? "来自 RLLiveProfit 直播回传草稿，请核对图片、补齐空/海运成本并修改正式 SKU 后一键转正，或直接合并至仓库已有老商品。" : "当前处于异常待审核状态，核对无误后可点击「✅ 保存并审核转正」放回主库，或合并至仓库已有老商品。");
+                } else {
+                    modalLiveBackfillBanner.classList.add("hidden");
+                }
+
+                // 已有 SKU 与 aliasSkus 提示（改 SKU 时自动沉淀原编码）
+                const existingAliases = editItem.aliasSkus || [];
+                modalSkuAliasHint.classList.remove("hidden");
+                modalSkuAliasHint.innerHTML = [
+                    existingAliases.length ? `<span class="font-semibold text-slate-600">已沉淀别名:</span>${existingAliases.map((a) => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px]">${escapeHtml(a)}</span>`).join("")}` : "",
+                    `<span class="text-slate-400">修改 SKU 保存时，原编码将自动保留至 aliasSkus 别名库，跨系统历史订单不断链</span>`
+                ].filter(Boolean).join(" ");
+
                 fieldName.value = editItem.name || "";
                 fieldSku.value = editItem.sku || "";
                 fieldBoxQty.value = editItem.boxQty || 1;
@@ -3304,6 +3572,9 @@ service firebase.storage {
                 modalTitleIcon.className = "fa-solid fa-camera-retro text-sm";
                 submitBtnText.textContent = "保存并关闭";
                 submitContinueBtn.classList.remove("hidden");
+                submitApproveBtn.classList.add("hidden");
+                modalLiveBackfillBanner.classList.add("hidden");
+                modalSkuAliasHint.classList.add("hidden");
             }
 
             productModal.classList.remove("hidden");
@@ -3342,6 +3613,20 @@ service firebase.storage {
             if (typeof productForm.requestSubmit === "function") productForm.requestSubmit();
             else productForm.dispatchEvent(new Event("submit", { cancelable: true }));
         });
+        submitApproveBtn.addEventListener("click", () => {
+            if (isSubmitting) return;
+            nextSubmitAction = "approve";
+            if (typeof productForm.requestSubmit === "function") productForm.requestSubmit();
+            else productForm.dispatchEvent(new Event("submit", { cancelable: true }));
+        });
+        modalMergeDraftBtn.addEventListener("click", () => {
+            const editId = editProductIdInput.value.trim();
+            if (!editId) return;
+            const targetDraft = reviewProducts.find((p) => p.id === editId) || allProducts.find((p) => p.id === editId);
+            if (!targetDraft) return;
+            closeProductModal();
+            setTimeout(() => openMergeDraftModal(targetDraft), 240);
+        });
         submitProductBtn.addEventListener("click", () => { nextSubmitAction = "close"; });
 
         productForm.addEventListener("submit", async (e) => {
@@ -3379,6 +3664,7 @@ service firebase.storage {
             isSubmitting = true;
             submitProductBtn.disabled = true;
             submitContinueBtn.disabled = true;
+            submitApproveBtn.disabled = true;
             if (isContinueMode) {
                 submitContinueText.textContent = newImagesToUpload.length ? "上传同步中..." : "正在保存...";
                 submitContinueTextMobile.textContent = "同步中...";
@@ -3446,17 +3732,33 @@ service firebase.storage {
                 const now = Date.now();
                 const coverUrl = finalImages[0]?.url || "";
                 const coverStoragePath = finalImages[0]?.storagePath || "";
-                const isPendingReview = Boolean(fieldPendingReview.checked);
+                const isApproveMode = currentAction === "approve";
+                const isPendingReview = isApproveMode ? false : Boolean(fieldPendingReview.checked);
                 const reviewReasonInput = fieldReviewReason.value.trim();
                 const prevItem = editId ? (allProducts.find((p) => p.id === editId) || reviewProducts.find((p) => p.id === editId)) : null;
+                const hasPriceAfterEdit = (airCost !== null && airCost > 0) || (seaCost !== null && seaCost > 0) || (catalogCost !== null && catalogCost > 0);
 
                 let resolvedStatus = status;
                 if (isPendingReview) {
                     resolvedStatus = "异常件";
-                } else if (prevItem?.pendingReview && resolvedStatus === "异常件") {
-                    resolvedStatus = (prevItem.reviewPreviousStatus && STATUS_STYLES[prevItem.reviewPreviousStatus] && prevItem.reviewPreviousStatus !== "异常件")
+                } else if ((prevItem?.pendingReview || isApproveMode) && resolvedStatus === "异常件") {
+                    resolvedStatus = (prevItem?.reviewPreviousStatus && STATUS_STYLES[prevItem.reviewPreviousStatus] && prevItem.reviewPreviousStatus !== "异常件")
                         ? prevItem.reviewPreviousStatus
-                        : ((prevItem.airStock > 0 || prevItem.seaStock > 0) ? "已入库" : "待入库");
+                        : ((prevItem?.airStock > 0 || prevItem?.seaStock > 0) ? "已入库" : "待入库");
+                }
+
+                // 自动沉淀旧 SKU 到 aliasSkus（例如将临时 LIVE-1204-01 改为正式编码 H-QH8899 时永不断链）
+                let nextAliasSkus = null;
+                let autoArchivedOldSku = "";
+                if (prevItem) {
+                    const prevSkuClean = String(prevItem.sku || "").trim();
+                    if (prevSkuClean && prevSkuClean !== sku) {
+                        const aliasSet = new Set(prevItem.aliasSkus || []);
+                        aliasSet.add(prevSkuClean);
+                        if (sku) aliasSet.delete(sku);
+                        nextAliasSkus = Array.from(aliasSet);
+                        autoArchivedOldSku = prevSkuClean;
+                    }
                 }
 
                 const basePayload = {
@@ -3482,6 +3784,14 @@ service firebase.storage {
                     storagePath: coverStoragePath,
                     updatedAt: now
                 };
+                if (nextAliasSkus !== null) {
+                    basePayload.aliasSkus = nextAliasSkus;
+                }
+                if (isApproveMode || (!isPendingReview && hasPriceAfterEdit && (prevItem?.needsPrice || prevItem?.livePricePending || prevItem?.needsReview || isLiveBackfillSource(prevItem)))) {
+                    basePayload.needsReview = false;
+                    basePayload.needsPrice = false;
+                    basePayload.livePricePending = false;
+                }
                 if (isPendingReview) {
                     basePayload.reviewReason = reviewReasonInput;
                     if (!prevItem?.pendingReview) {
@@ -3490,11 +3800,11 @@ service firebase.storage {
                         basePayload.reviewPreviousStatus = (prevItem?.status && prevItem.status !== "异常件") ? prevItem.status : (status !== "异常件" ? status : "已入库");
                         basePayload.reviewLogs = [...(prevItem?.reviewLogs || []), { action: "flag", at: now, by: operator || "团队成员", note: reviewReasonInput || "编辑弹窗标记为异常待审核" }];
                     }
-                } else if (prevItem?.pendingReview) {
+                } else if (prevItem?.pendingReview || isApproveMode) {
                     basePayload.reviewReason = reviewReasonInput || null;
                     basePayload.reviewApprovedAt = now;
                     basePayload.reviewApprovedBy = operator || "团队成员";
-                    basePayload.reviewLogs = [...(prevItem.reviewLogs || []), { action: "approve", at: now, by: operator || "团队成员", note: reviewReasonInput || "编辑弹窗解除异常，恢复参与直播审单" }];
+                    basePayload.reviewLogs = [...(prevItem?.reviewLogs || []), { action: "approve", at: now, by: operator || "团队成员", note: reviewReasonInput || (isApproveMode ? "补全档案并审核转正，恢复参与直播审单" : "编辑弹窗解除异常，恢复参与直播审单") }];
                 }
                 if (editingVisualIndex) {
                     basePayload.visualIndex = editingVisualIndex;
@@ -3509,7 +3819,8 @@ service firebase.storage {
                             deleteObject(storageRef(storage, p)).catch(() => {});
                         }
                     });
-                    showToast("商品档案已更新并实时同步");
+                    const aliasNotice = autoArchivedOldSku ? `（旧编码 ${autoArchivedOldSku} 已自动归入别名库）` : "";
+                    showToast(isApproveMode ? `✅ 已保存并审核转正！直播审单端下次同步即纳入底库${aliasNotice}` : `商品档案已更新并实时同步${aliasNotice}`);
                     isSubmitting = false;
                     closeProductModal();
                 } else {
@@ -3542,12 +3853,283 @@ service firebase.storage {
                 isSubmitting = false;
                 submitProductBtn.disabled = false;
                 submitContinueBtn.disabled = false;
+                submitApproveBtn.disabled = false;
                 submitBtnText.textContent = editProductIdInput.value ? "保存修改并同步" : "保存并关闭";
                 submitContinueText.textContent = "保存并继续拍下一件";
                 submitContinueTextMobile.textContent = "保存并连拍";
                 uploadProgressWrap.classList.add("hidden");
             }
         });
+
+        // ==================== 防重复建档：合并草稿至已有老商品 ====================
+        let isMergingDraft = false;
+
+        function closeMergeDraftModal() {
+            mergeDraftModal.classList.add("hidden");
+            syncBodyScrollLock();
+        }
+
+        function clearMergeTarget() {
+            mergeTargetIdInput.value = "";
+            mergeSelectedBox.classList.add("hidden");
+            confirmMergeDraftBtn.disabled = true;
+        }
+
+        function selectMergeTarget(prod) {
+            if (!prod) return;
+            mergeTargetIdInput.value = prod.id;
+            const cover = prod.images?.[0]?.url || "";
+            if (cover) {
+                mergeTargetImg.src = cover;
+                mergeTargetImg.classList.remove("hidden");
+                mergeTargetPlaceholder.classList.add("hidden");
+            } else {
+                mergeTargetImg.src = "";
+                mergeTargetImg.classList.add("hidden");
+                mergeTargetPlaceholder.classList.remove("hidden");
+            }
+            mergeTargetName.textContent = prod.name || "未命名商品";
+            const parts = [];
+            if (prod.sku) parts.push(`SKU: ${prod.sku}`);
+            if (prod.aliasSkus?.length) parts.push(`已有别名 ${prod.aliasSkus.length} 个`);
+            parts.push(`库存 空${prod.airStock}/海${prod.seaStock}`);
+            if (showCosts && (prod.airCost || prod.seaCost || prod.catalogCost)) {
+                const pStr = [];
+                if (prod.airCost) pStr.push(`空${formatUsd(prod.airCost)}`);
+                if (prod.seaCost) pStr.push(`海${formatUsd(prod.seaCost)}`);
+                if (!pStr.length && prod.catalogCost) pStr.push(`原${formatUsd(prod.catalogCost)}`);
+                if (pStr.length) parts.push(pStr.join("/"));
+            }
+            mergeTargetMeta.textContent = parts.join(" · ");
+            mergeSelectedBox.classList.remove("hidden");
+            confirmMergeDraftBtn.disabled = false;
+        }
+
+        function renderMergeTargetList(keyword = "") {
+            const srcId = mergeSrcIdInput.value;
+            const kw = String(keyword || "").trim().toLowerCase();
+            const candidates = allProducts.filter((p) => {
+                if (p.id === srcId) return false;
+                if (!kw) return true;
+                const hay = [p.name, p.sku, p.aliasSkusText, p.ocrKeywords, p.visualSearchTokens, p.location]
+                    .filter(Boolean).join(" ").toLowerCase();
+                return hay.includes(kw);
+            });
+
+            if (candidates.length === 0) {
+                mergeTargetList.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">未找到匹配的已有商品，请更换关键词</div>`;
+                return;
+            }
+
+            const MAX_SHOW = 30;
+            const shown = candidates.slice(0, MAX_SHOW);
+            const selectedId = mergeTargetIdInput.value;
+            mergeTargetList.innerHTML = shown.map((p) => {
+                const cover = p.images?.[0]?.url || "";
+                const safeId = escapeHtml(p.id);
+                const isSelected = p.id === selectedId;
+                const priceTag = showCosts && (p.airCost || p.seaCost)
+                    ? ` · 空${p.airCost ? formatUsd(p.airCost) : "--"}/海${p.seaCost ? formatUsd(p.seaCost) : "--"}`
+                    : "";
+                return `
+                    <div data-pick-merge-row="${safeId}" class="p-2.5 flex items-center gap-2.5 hover:bg-indigo-50/70 transition cursor-pointer ${isSelected ? "bg-indigo-50/90" : ""}">
+                        ${cover ? `
+                            <button type="button" data-lightbox-prod-id="${safeId}" title="点击放大核对图片"
+                                class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0 cursor-zoom-in">
+                                <img src="${escapeHtml(cover)}" alt="" loading="lazy" class="w-full h-full object-cover">
+                            </button>
+                        ` : `
+                            <div class="w-10 h-10 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center flex-shrink-0 text-xs">
+                                <i class="fa-regular fa-image"></i>
+                            </div>
+                        `}
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name || "未命名商品")}</p>
+                            <p class="text-[11px] text-slate-500 font-mono truncate mt-0.5">${escapeHtml(p.sku || "无SKU")} · 空${p.airStock}/海${p.seaStock}${priceTag}</p>
+                        </div>
+                        <button type="button" data-pick-merge-id="${safeId}"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold flex-shrink-0 transition cursor-pointer ${isSelected ? "bg-indigo-600 text-white" : "bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-700"}">
+                            ${isSelected ? "已选" : "选择"}
+                        </button>
+                    </div>
+                `;
+            }).join("") + (candidates.length > MAX_SHOW ? `<div class="px-3 py-2 text-center text-[11px] text-slate-400 bg-slate-50">仅展示前 ${MAX_SHOW} 条（共匹配 ${candidates.length} 条），可继续输入更精确的关键词</div>` : "");
+        }
+
+        function openMergeDraftModal(srcItem) {
+            if (!srcItem) return;
+            mergeSrcIdInput.value = srcItem.id;
+            clearMergeTarget();
+            mergeTargetSearch.value = "";
+
+            const cover = srcItem.images?.[0]?.url || "";
+            if (cover) {
+                mergeSrcImg.src = cover;
+                mergeSrcImg.classList.remove("hidden");
+                mergeSrcPlaceholder.classList.add("hidden");
+            } else {
+                mergeSrcImg.src = "";
+                mergeSrcImg.classList.add("hidden");
+                mergeSrcPlaceholder.classList.remove("hidden");
+            }
+            mergeSrcName.textContent = srcItem.name || "未命名商品";
+            const srcMetaParts = [];
+            if (srcItem.sku) srcMetaParts.push(`SKU: ${srcItem.sku}`);
+            if (srcItem.aliasSkus?.length) srcMetaParts.push(`别名: ${srcItem.aliasSkus.join(", ")}`);
+            srcMetaParts.push(`图片 ${srcItem.images?.length || 0} 张`);
+            mergeSrcMeta.textContent = srcMetaParts.join(" · ");
+
+            if (srcItem.note) {
+                mergeSrcNote.textContent = `直播核价参考：${srcItem.note}`;
+                mergeSrcNote.classList.remove("hidden");
+            } else {
+                mergeSrcNote.textContent = "";
+                mergeSrcNote.classList.add("hidden");
+            }
+
+            mergeAppendImagesCb.checked = (srcItem.images?.length || 0) > 0;
+            renderMergeTargetList("");
+            mergeDraftModal.classList.remove("hidden");
+            syncBodyScrollLock();
+            setTimeout(() => mergeTargetSearch.focus(), 80);
+        }
+
+        async function executeMergeDraftToTarget() {
+            if (isMergingDraft) return;
+            const srcId = mergeSrcIdInput.value.trim();
+            const targetId = mergeTargetIdInput.value.trim();
+            if (!srcId || !targetId || srcId === targetId) {
+                showToast("请先选择要并入的目标已有商品", "warning");
+                return;
+            }
+            const src = reviewProducts.find((p) => p.id === srcId) || allProducts.find((p) => p.id === srcId);
+            const target = allProducts.find((p) => p.id === targetId);
+            if (!src || !target) {
+                showToast("草稿或目标商品状态已变更，请刷新重试", "error");
+                return;
+            }
+
+            isMergingDraft = true;
+            confirmMergeDraftBtn.disabled = true;
+            const origText = confirmMergeDraftBtn.textContent;
+            confirmMergeDraftBtn.textContent = "正在合并并同步...";
+
+            try {
+                const now = Date.now();
+                const operator = localStorage.getItem(OPERATOR_STORAGE_KEY) || "团队成员";
+
+                // 1. 将草稿的 SKU（如 LIVE-1204-01）及其 aliasSkus 合并去重写入目标老商品的 aliasSkus
+                const aliasSet = new Set((target.aliasSkus || []).map((s) => String(s || "").trim()).filter(Boolean));
+                const srcSkuClean = String(src.sku || "").trim();
+                if (srcSkuClean) aliasSet.add(srcSkuClean);
+                (src.aliasSkus || []).forEach((a) => {
+                    const clean = String(a || "").trim();
+                    if (clean) aliasSet.add(clean);
+                });
+                const targetSkuClean = String(target.sku || "").trim();
+                if (targetSkuClean) aliasSet.delete(targetSkuClean);
+                const mergedAliasSkus = Array.from(aliasSet);
+
+                const targetPatch = {
+                    aliasSkus: mergedAliasSkus,
+                    updatedAt: now
+                };
+
+                // 2. 可选将草稿中的直播实拍图追加进目标老商品图库（带 tag: "🎥 直播实拍"，保留原主封面与高清图）
+                let appendedImgCount = 0;
+                if (mergeAppendImagesCb.checked && (src.images || []).length > 0) {
+                    const existingImgs = (target.images || []).map((img) => ({
+                        url: img.url,
+                        tag: img.tag || "角度 1",
+                        storagePath: img.storagePath || ""
+                    }));
+                    const seenUrls = new Set(existingImgs.map((i) => i.url));
+                    for (const sImg of src.images) {
+                        if (!sImg?.url || seenUrls.has(sImg.url)) continue;
+                        if (existingImgs.length >= MAX_IMAGES_PER_PRODUCT) break;
+                        seenUrls.add(sImg.url);
+                        existingImgs.push({
+                            url: sImg.url,
+                            tag: "🎥 直播实拍",
+                            storagePath: sImg.storagePath || ""
+                        });
+                        appendedImgCount += 1;
+                    }
+                    if (appendedImgCount > 0) {
+                        targetPatch.images = existingImgs;
+                        if (!target.imageUrl && existingImgs[0]?.url) {
+                            targetPatch.imageUrl = existingImgs[0].url;
+                            targetPatch.storagePath = existingImgs[0].storagePath || "";
+                        }
+                    }
+                }
+
+                // 3. 软删当前草稿节点并务必保留 mergedIntoId 指针，供 RLLiveProfit 自动过户历史订单
+                const srcPatch = {
+                    isDeleted: true,
+                    deleted: true,
+                    deletedAt: now,
+                    deletedBy: operator,
+                    excludeFromLive: true,
+                    reviewStatus: "approved",
+                    pendingReview: false,
+                    needsReview: false,
+                    needsPrice: false,
+                    livePricePending: false,
+                    mergedIntoId: target.id,
+                    mergedIntoSku: targetSkuClean,
+                    updatedAt: now
+                };
+
+                await update(dbRef(db, `products/${target.id}`), targetPatch);
+                await update(dbRef(db, `products/${src.id}`), srcPatch);
+
+                // 4. 若草稿曾关联待入库批次，一并将 productId 指向目标老商品
+                const relatedBatches = allInboundBatches.filter((b) => b.productId === src.id);
+                for (const batch of relatedBatches) {
+                    await update(dbRef(db, `inbound_batches/${batch.id}`), {
+                        productId: target.id,
+                        productName: target.name || batch.productName,
+                        sku: targetSkuClean || batch.sku,
+                        updatedAt: now
+                    });
+                }
+
+                const imgTip = appendedImgCount > 0 ? `、追加 ${appendedImgCount} 张直播实拍图` : "";
+                showToast(`🔗 已成功合并至「${target.name || target.sku}」！别名已归档${imgTip}，已保留 mergedIntoId 指针`);
+                closeMergeDraftModal();
+            } catch (err) {
+                console.error("合并草稿失败:", err);
+                showToast("合并失败，请检查网络连接", "error");
+            } finally {
+                isMergingDraft = false;
+                confirmMergeDraftBtn.textContent = origText;
+                confirmMergeDraftBtn.disabled = !mergeTargetIdInput.value;
+            }
+        }
+
+        closeMergeDraftBtn.addEventListener("click", closeMergeDraftModal);
+        cancelMergeDraftBtn.addEventListener("click", closeMergeDraftModal);
+        mergeDraftBackdrop.addEventListener("click", closeMergeDraftModal);
+        mergeClearTargetBtn.addEventListener("click", () => {
+            clearMergeTarget();
+            renderMergeTargetList(mergeTargetSearch.value);
+        });
+        mergeTargetSearch.addEventListener("input", (e) => {
+            renderMergeTargetList(e.target.value);
+        });
+        mergeTargetList.addEventListener("click", (e) => {
+            if (e.target.closest("[data-lightbox-prod-id]")) return;
+            const pickEl = e.target.closest("[data-pick-merge-id]") || e.target.closest("[data-pick-merge-row]");
+            if (!pickEl) return;
+            const pid = pickEl.dataset.pickMergeId || pickEl.dataset.pickMergeRow;
+            const prod = allProducts.find((p) => p.id === pid);
+            if (prod) {
+                selectMergeTarget(prod);
+                renderMergeTargetList(mergeTargetSearch.value);
+            }
+        });
+        confirmMergeDraftBtn.addEventListener("click", executeMergeDraftToTarget);
 
         // ==================== 盘点校准弹窗（低频人工平账，必填原因） ====================
         function openAdjustStockModal(item) {
@@ -6590,6 +7172,7 @@ service firebase.storage {
                             <div class="min-w-0 flex-1">
                                 <h4 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name || "未命名商品")}</h4>
                                 <p class="text-xs text-slate-500 mt-0.5">${item.sku ? `<span class="font-mono">${escapeHtml(item.sku)}</span> · ` : ""}空${item.airStock}/海${item.seaStock}</p>
+                                ${item.mergedIntoId ? `<p class="text-[11px] font-semibold text-indigo-700 mt-0.5">🔗 已合并至 ${escapeHtml(item.mergedIntoSku || item.mergedIntoId)}（保留供直播端订单过户，请勿永久删除）</p>` : ""}
                                 <p class="text-[11px] text-slate-400 mt-0.5">删除于 ${formatDateTime(item.deletedAt || item.updatedAt)} · ${escapeHtml(item.deletedBy || "团队成员")}</p>
                             </div>
                         </div>
@@ -6688,6 +7271,7 @@ service firebase.storage {
             else if (!importModal.classList.contains("hidden")) closeImportModal();
             else if (!recycleModal.classList.contains("hidden")) closeRecycleModal();
             else if (!settingsModal.classList.contains("hidden")) closeSettingsModal();
+            else if (!mergeDraftModal.classList.contains("hidden")) closeMergeDraftModal();
             else if (!productModal.classList.contains("hidden")) closeProductModal();
         });
 
@@ -6774,7 +7358,14 @@ service firebase.storage {
             let totalSeaPending = 0;
             let todayAdded = 0;
 
-            const counts = { ALL: totalRecords, "待入库": 0, "已入库": 0, "异常件": 0, INCOMPLETE: 0 };
+            const counts = {
+                ALL: totalRecords,
+                LIVE_BACKFILL: getLiveBackfillPendingList().length,
+                "待入库": 0,
+                "已入库": 0,
+                "异常件": 0,
+                INCOMPLETE: 0
+            };
 
             allProducts.forEach((item) => {
                 totalAirStock += item.airStock || 0;
@@ -6807,10 +7398,11 @@ service firebase.storage {
 
         function getFilteredProducts() {
             const kw = searchKeyword.toLowerCase();
-            return allProducts.filter((item) => {
+            const sourceList = activeStatusFilter === "LIVE_BACKFILL" ? getLiveBackfillPendingList() : allProducts;
+            return sourceList.filter((item) => {
                 if (activeStatusFilter === "INCOMPLETE") {
                     if (!isProductIncomplete(item)) return false;
-                } else if (activeStatusFilter !== "ALL" && item.status !== activeStatusFilter) {
+                } else if (activeStatusFilter !== "ALL" && activeStatusFilter !== "LIVE_BACKFILL" && item.status !== activeStatusFilter) {
                     return false;
                 }
                 if (!kw) return true;
@@ -6894,9 +7486,12 @@ service firebase.storage {
             const imgCount = imgs.length;
             const hasVi = Boolean(item.visualIndex?.updatedAt);
             const incomplete = isProductIncomplete(item);
+            const isLiveSrc = isLiveBackfillSource(item);
+            const missingPrice = !hasValidProductPrice(item) || item.needsPrice || item.livePricePending;
+            const isLiveDraft = isLiveBackfillPending(item);
 
             return `
-                <article class="bg-white rounded-2xl border border-slate-200/80 shadow-soft hover:shadow-md hover:border-slate-300/80 transition flex flex-col overflow-hidden">
+                <article class="bg-white rounded-2xl border ${isLiveDraft ? "border-fuchsia-300/90" : "border-slate-200/80"} shadow-soft hover:shadow-md hover:border-slate-300/80 transition flex flex-col overflow-hidden">
                     <div class="p-3.5 sm:p-4 flex gap-3.5 flex-1">
                         <!-- 封面主图（支持全局点击放大 Lightbox） -->
                         ${coverSrc ? `
@@ -6930,6 +7525,8 @@ service firebase.storage {
                                         <span>${escapeHtml(item.status)}</span>
                                         <i class="fa-solid fa-chevron-down text-[8px] opacity-65"></i>
                                     </button>
+                                    ${isLiveDraft ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200 text-[10px] font-bold">📺 直播回传</span>` : ""}
+                                    ${(missingPrice && (isLiveSrc || item.reviewStatus === "pending")) ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold">⏳ 待补价格</span>` : ""}
                                     ${item.pricingMode === "per_box" ? `
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 border border-violet-200 text-[10px] font-bold">
                                             整盒/套计价
@@ -6955,12 +7552,17 @@ service firebase.storage {
                     <!-- 只读双渠道库存 + 空/海运价格上下对齐 + 待入库 -->
                     ${renderAlignedStockAndPriceHtml(item, false)}
 
-                    ${safeNote ? `
+                    ${safeNote ? (isLiveSrc ? `
+                        <div class="px-3.5 sm:px-4 py-2 bg-fuchsia-50/80 border-t border-fuchsia-100 text-[11px] text-fuchsia-900 flex items-start gap-1.5">
+                            <span class="font-bold flex-shrink-0">📺 核价参考：</span>
+                            <p class="break-words leading-relaxed">${safeNote}</p>
+                        </div>
+                    ` : `
                         <div class="px-3.5 sm:px-4 py-1.5 bg-slate-50/60 border-t border-slate-100 text-xs text-slate-600 flex items-start gap-1.5">
                             <i class="fa-regular fa-note-sticky text-slate-400 mt-0.5 flex-shrink-0"></i>
                             <p class="line-clamp-1 break-words">${safeNote}</p>
                         </div>
-                    ` : ""}
+                    `) : ""}
 
                     <!-- 异常待审核勾选栏（勾选后移出主库转入「待审核」，停留在当前页面不跳转） -->
                     <div class="px-3.5 sm:px-4 py-1.5 bg-rose-50/45 border-t border-rose-100/70 flex items-center justify-between gap-2">
@@ -6978,6 +7580,12 @@ service firebase.storage {
                             <i class="fa-solid fa-plus text-[9px]"></i>待入库
                         </button>
                         <div class="flex items-center gap-1 flex-shrink-0">
+                            ${isLiveDraft ? `
+                                <button type="button" data-action="merge-draft" data-id="${safeId}" title="若仓库已有该商品，合并别名与图片并保留过户指针"
+                                    class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition cursor-pointer">
+                                    <span>🔗 合并</span>
+                                </button>
+                            ` : ""}
                             <button type="button" data-action="adjust-stock" data-id="${safeId}" title="低频盘点校准（需填原因）"
                                 class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition cursor-pointer">
                                 <i class="fa-solid fa-scale-balanced text-[10px]"></i><span>校准</span>
@@ -7053,7 +7661,11 @@ service firebase.storage {
                 return `<button type="button" data-go-page="${p}" class="min-w-[32px] h-8 px-2 rounded-lg text-xs font-bold tabular-nums transition cursor-pointer ${active ? "bg-blue-600 text-white shadow-sm" : "bg-white hover:bg-slate-100 text-slate-700 border border-slate-200"}">${p}</button>`;
             }).join("");
 
-            productListEl.innerHTML = displayedList.map((item) => renderProductCardHtml(item)).join("");
+            productListEl.innerHTML = displayedList.map((item) => (
+                (activeStatusFilter === "LIVE_BACKFILL" && item.pendingReview)
+                    ? renderReviewCardHtml(item)
+                    : renderProductCardHtml(item)
+            )).join("");
         }
 
         // ==================== 视图二：「现有库存」实时统计与子筛选渲染 ====================
@@ -7156,6 +7768,10 @@ service firebase.storage {
         });
 
         function handleProductCardAction(e) {
+            if (e.target.closest("[data-review-action]")) {
+                handleReviewCardClick(e, productListEl);
+                return;
+            }
             const actionBtn = e.target.closest("[data-action]");
             if (!actionBtn) return;
             const action = actionBtn.dataset.action;
@@ -7178,11 +7794,12 @@ service firebase.storage {
                 return;
             }
 
-            const item = allProducts.find((p) => p.id === actionBtn.dataset.id);
+            const item = allProducts.find((p) => p.id === actionBtn.dataset.id) || reviewProducts.find((p) => p.id === actionBtn.dataset.id);
             if (!item) return;
 
             if (action === "preview") openLightbox(item, 0);
             else if (action === "edit") openProductModal(item);
+            else if (action === "merge-draft") openMergeDraftModal(item);
             else if (action === "delete") openDeleteModal(item, "soft");
             else if (action === "adjust-stock") openAdjustStockModal(item);
             else if (action === "quick-inbound") openInboundCreateModal(item);
@@ -7254,10 +7871,11 @@ service firebase.storage {
             }
         }
 
-        async function approveReviewProduct(prodId, triggerBtn) {
+        async function approveReviewProduct(prodId, triggerBtn, containerEl = reviewListEl) {
             const item = reviewProducts.find((p) => p.id === prodId);
             if (!item) return;
-            const inputEl = reviewListEl.querySelector(`input[data-review-reason-input="${CSS.escape(prodId)}"]`);
+            const rootEl = containerEl || reviewListEl;
+            const inputEl = rootEl.querySelector(`input[data-review-reason-input="${CSS.escape(prodId)}"]`);
             const latestReason = inputEl ? inputEl.value.trim() : (item.reviewReason || "");
             if (triggerBtn) triggerBtn.disabled = true;
             try {
@@ -7273,6 +7891,9 @@ service firebase.storage {
                 await update(dbRef(db, `products/${item.id}`), {
                     pendingReview: false,
                     reviewStatus: "approved",
+                    needsReview: false,
+                    needsPrice: false,
+                    livePricePending: false,
                     excludeFromLive: false,
                     status: restoredStatus,
                     reviewReason: latestReason || null,
@@ -7293,9 +7914,11 @@ service firebase.storage {
             const total = reviewProducts.length;
             let withStock = 0;
             let todayCount = 0;
+            let liveBackfillCount = 0;
             reviewProducts.forEach((p) => {
                 if ((p.airStock || 0) > 0 || (p.seaStock || 0) > 0) withStock += 1;
                 if (isTodayTimestamp(p.reviewFlaggedAt || p.updatedAt)) todayCount += 1;
+                if (isLiveBackfillSource(p)) liveBackfillCount += 1;
             });
 
             navReviewBadge.textContent = String(total);
@@ -7306,6 +7929,18 @@ service firebase.storage {
             reviewStatTotal.textContent = total.toLocaleString();
             reviewStatWithStock.textContent = withStock.toLocaleString();
             reviewStatToday.textContent = todayCount.toLocaleString();
+
+            const subCounts = {
+                ALL: total,
+                LIVE_BACKFILL: liveBackfillCount,
+                NORMAL: Math.max(0, total - liveBackfillCount)
+            };
+            if (reviewFilterBar) {
+                reviewFilterBar.querySelectorAll(".review-chip").forEach((btn) => {
+                    const cntEl = btn.querySelector(".review-cnt");
+                    if (cntEl) cntEl.textContent = subCounts[btn.dataset.reviewMode] ?? 0;
+                });
+            }
 
             if (forceRender || currentMainTab === "review") {
                 renderReviewList();
@@ -7318,25 +7953,28 @@ service firebase.storage {
             const safeSku = escapeHtml(item.sku || "");
             const safeLocation = escapeHtml(item.location || "");
             const safeReason = escapeHtml(item.reviewReason || "");
+            const safeNote = escapeHtml(item.note || "");
             const imgs = item.images || [];
             const coverSrc = imgs[0]?.url || "";
             const imgCount = imgs.length;
+            const isLiveSrc = isLiveBackfillSource(item);
+            const missingPrice = !hasValidProductPrice(item) || item.needsPrice || item.livePricePending;
 
             return `
-                <article class="bg-white rounded-2xl border-2 border-rose-200/90 shadow-soft hover:shadow-md transition flex flex-col overflow-hidden">
+                <article class="bg-white rounded-2xl border-2 ${isLiveSrc ? "border-fuchsia-300/90" : "border-rose-200/90"} shadow-soft hover:shadow-md transition flex flex-col overflow-hidden">
                     <!-- 顶部异常待审核状态条（明确联动直播审单端屏蔽状态） -->
-                    <div class="px-3.5 sm:px-4 py-2 bg-rose-50 border-b border-rose-100 flex items-center justify-between gap-2 text-[11px]">
-                        <span class="inline-flex items-center gap-1.5 font-bold text-rose-700 whitespace-nowrap">
-                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-                            待审核（直播端已自动屏蔽）
+                    <div class="px-3.5 sm:px-4 py-2 ${isLiveSrc ? "bg-fuchsia-50 border-b border-fuchsia-100" : "bg-rose-50 border-b border-rose-100"} flex items-center justify-between gap-2 text-[11px]">
+                        <span class="inline-flex items-center gap-1.5 font-bold ${isLiveSrc ? "text-fuchsia-800" : "text-rose-700"} whitespace-nowrap">
+                            <span class="w-2 h-2 rounded-full ${isLiveSrc ? "bg-fuchsia-500" : "bg-rose-500"} animate-pulse"></span>
+                            ${isLiveSrc ? "直播回传待补（直播端已屏蔽）" : "待审核（直播端已自动屏蔽）"}
                         </span>
-                        <span class="text-rose-600/80 truncate">
+                        <span class="${isLiveSrc ? "text-fuchsia-700/80" : "text-rose-600/80"} truncate">
                             ${formatDateTime(item.reviewFlaggedAt || item.updatedAt)}${item.reviewFlaggedBy ? ` · ${escapeHtml(item.reviewFlaggedBy)}` : ""}
                         </span>
                     </div>
 
                     <div class="p-3.5 sm:p-4 flex gap-3.5 flex-1">
-                        <!-- 封面主图（支持高清放大 Lightbox） -->
+                        <!-- 封面主图（支持高清放大 Lightbox，100% 兼容 base64 data URI 与云端 URL） -->
                         ${coverSrc ? `
                             <button type="button" data-lightbox-prod-id="${safeId}" title="点击放大查看高清多角度照片"
                                 class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 flex-shrink-0 relative group cursor-zoom-in focus:outline-none focus:ring-2 focus:ring-rose-500">
@@ -7360,6 +7998,12 @@ service firebase.storage {
 
                         <div class="flex-1 min-w-0 flex flex-col justify-between">
                             <div>
+                                ${(isLiveSrc || missingPrice) ? `
+                                    <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                        ${isLiveSrc ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200 text-[10px] font-bold">📺 直播回传</span>` : ""}
+                                        ${missingPrice ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold">⏳ 待补价格</span>` : ""}
+                                    </div>
+                                ` : ""}
                                 <h3 class="text-sm sm:text-[15px] font-bold text-slate-900 leading-snug line-clamp-2 break-words" title="${safeName}">
                                     ${safeName}
                                 </h3>
@@ -7375,6 +8019,12 @@ service firebase.storage {
 
                     <!-- 只读双渠道库存 + 空/海运价格上下对齐 + 待入库 -->
                     ${renderAlignedStockAndPriceHtml(item, false)}
+
+                    ${safeNote ? `
+                        <div class="px-3.5 sm:px-4 py-2 ${isLiveSrc ? "bg-fuchsia-50/85 border-t border-fuchsia-100 text-fuchsia-950" : "bg-slate-50/80 border-t border-slate-100 text-slate-700"} text-[11px] leading-relaxed break-words">
+                            <span class="font-bold ${isLiveSrc ? "text-fuchsia-800" : "text-slate-600"}">${isLiveSrc ? "📺 直播成交核价参考：" : "备注："}</span>${safeNote}
+                        </div>
+                    ` : ""}
 
                     <!-- 异常原因快捷标签与人工审核备注 -->
                     <div class="px-3.5 sm:px-4 py-2.5 bg-rose-50/35 border-t border-rose-100/80 space-y-2">
@@ -7397,19 +8047,23 @@ service firebase.storage {
                         </div>
                     </div>
 
-                    <!-- 人工审核操作脚部：审核通过放回库中 / 编辑修改 / 移入回收站 -->
-                    <div class="px-3 sm:px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <!-- 人工审核操作脚部：审核通过放回库中 / 合并老品 / 编辑修改 / 移入回收站 -->
+                    <div class="px-3 sm:px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-1.5">
                         <button type="button" data-review-action="approve" data-id="${safeId}"
-                            class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
+                            class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center gap-1 transition cursor-pointer whitespace-nowrap">
                             <i class="fa-solid fa-circle-check"></i>
-                            <span>审核通过 · 放回库中</span>
+                            <span>审核转正</span>
                         </button>
-                        <button type="button" data-review-action="edit" data-id="${safeId}" title="编辑商品档案（改价/改图/改箱规）"
-                            class="py-2 px-2.5 rounded-xl bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer flex-shrink-0">
+                        <button type="button" data-review-action="merge" data-id="${safeId}" title="若仓库已有该款商品，合并别名与实拍图防重复建档"
+                            class="py-2 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer flex-shrink-0 whitespace-nowrap">
+                            <span>🔗 合并</span>
+                        </button>
+                        <button type="button" data-review-action="edit" data-id="${safeId}" title="编辑商品档案（补价/改正式编码/改多形态图）"
+                            class="py-2 px-2.5 rounded-xl bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer flex-shrink-0 whitespace-nowrap">
                             <i class="fa-regular fa-pen-to-square"></i><span>编辑</span>
                         </button>
                         <button type="button" data-review-action="delete" data-id="${safeId}" title="确认无效则移入回收站"
-                            class="py-2 px-2.5 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 text-xs transition cursor-pointer flex-shrink-0">
+                            class="py-2 px-2 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 text-xs transition cursor-pointer flex-shrink-0">
                             <i class="fa-regular fa-trash-can"></i>
                         </button>
                     </div>
@@ -7417,9 +8071,28 @@ service firebase.storage {
             `;
         }
 
+        function setActiveReviewChip(modeKey) {
+            reviewSubFilter = modeKey;
+            if (!reviewFilterBar) return;
+            reviewFilterBar.querySelectorAll(".review-chip").forEach((btn) => {
+                const isSelected = btn.dataset.reviewMode === modeKey;
+                if (btn.dataset.reviewMode === "LIVE_BACKFILL") {
+                    btn.className = isSelected
+                        ? "review-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-fuchsia-600 text-white shadow-sm transition cursor-pointer"
+                        : "review-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200 hover:bg-fuchsia-100 transition cursor-pointer";
+                } else {
+                    btn.className = isSelected
+                        ? "review-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer"
+                        : "review-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer";
+                }
+            });
+        }
+
         function renderReviewList() {
             const kw = reviewSearchKeyword.toLowerCase();
             const filtered = reviewProducts.filter((item) => {
+                if (reviewSubFilter === "LIVE_BACKFILL" && !isLiveBackfillSource(item)) return false;
+                if (reviewSubFilter === "NORMAL" && isLiveBackfillSource(item)) return false;
                 if (!kw) return true;
                 const hay = [item.name, item.sku, item.aliasSkusText, item.reviewReason, item.reviewFlaggedBy, item.location, item.note]
                     .filter(Boolean).join(" ").toLowerCase();
@@ -7428,13 +8101,14 @@ service firebase.storage {
             reviewFilteredCount.textContent = String(filtered.length);
 
             if (filtered.length === 0) {
+                const isLiveTab = reviewSubFilter === "LIVE_BACKFILL";
                 reviewListEl.innerHTML = `
                     <div class="col-span-full py-16 px-4 text-center bg-white rounded-2xl border border-slate-200/80 shadow-soft">
-                        <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-500 flex items-center justify-center mb-3">
+                        <div class="w-12 h-12 mx-auto rounded-2xl ${isLiveTab ? "bg-fuchsia-50 text-fuchsia-500" : "bg-emerald-50 text-emerald-500"} flex items-center justify-center mb-3">
                             <i class="fa-solid fa-clipboard-check text-xl"></i>
                         </div>
-                        <p class="text-sm font-semibold text-slate-700">${reviewSearchKeyword ? "未找到匹配的待审核商品" : "当前没有异常待审核商品"}</p>
-                        <p class="text-xs text-slate-400 mt-1">${reviewSearchKeyword ? "可清空搜索关键词查看全部待审核项" : "在「全部商品」或「现有库存」卡片上勾选「异常待审核」后，商品将自动转入此处等待人工复核"}</p>
+                        <p class="text-sm font-semibold text-slate-700">${reviewSearchKeyword ? "未找到匹配的待审核商品" : (isLiveTab ? "暂无直播回传待补草稿" : "当前没有异常待审核商品")}</p>
+                        <p class="text-xs text-slate-400 mt-1">${reviewSearchKeyword ? "可清空搜索关键词查看全部待审核项" : (isLiveTab ? "当 RLLiveProfit 直播审单端回传无价新品或催补价商品时，将自动汇集于此等待补价转正或合并老品" : "在「全部商品」或「现有库存」卡片上勾选「异常待审核」后，商品将自动转入此处等待人工复核")}</p>
                     </div>
                 `;
                 return;
@@ -7443,28 +8117,40 @@ service firebase.storage {
             reviewListEl.innerHTML = filtered.map((item) => renderReviewCardHtml(item)).join("");
         }
 
+        if (reviewFilterBar) {
+            reviewFilterBar.addEventListener("click", (e) => {
+                const chip = e.target.closest(".review-chip");
+                if (!chip) return;
+                setActiveReviewChip(chip.dataset.reviewMode);
+                renderReviewList();
+            });
+        }
+
         reviewSearchInput.addEventListener("input", (e) => {
             reviewSearchKeyword = e.target.value.trim();
             renderReviewList();
         });
 
-        reviewListEl.addEventListener("click", (e) => {
+        function handleReviewCardClick(e, containerEl = reviewListEl) {
             const btn = e.target.closest("[data-review-action]");
             if (!btn) return;
             const action = btn.dataset.reviewAction;
             const prodId = btn.dataset.id;
-            const item = reviewProducts.find((p) => p.id === prodId);
+            const item = reviewProducts.find((p) => p.id === prodId) || allProducts.find((p) => p.id === prodId);
             if (!item) return;
 
+            const rootEl = containerEl || reviewListEl;
             if (action === "approve") {
-                approveReviewProduct(prodId, btn);
+                approveReviewProduct(prodId, btn, rootEl);
+            } else if (action === "merge") {
+                openMergeDraftModal(item);
             } else if (action === "edit") {
                 openProductModal(item);
             } else if (action === "delete") {
                 openDeleteModal(item, "soft");
             } else if (action === "quick-tag") {
                 const tag = btn.dataset.tag || "";
-                const inputEl = reviewListEl.querySelector(`input[data-review-reason-input="${CSS.escape(prodId)}"]`);
+                const inputEl = rootEl.querySelector(`input[data-review-reason-input="${CSS.escape(prodId)}"]`);
                 if (inputEl && tag) {
                     const cur = inputEl.value.trim();
                     if (!cur.includes(tag)) {
@@ -7473,18 +8159,26 @@ service firebase.storage {
                     inputEl.focus();
                 }
             } else if (action === "save-reason") {
-                const inputEl = reviewListEl.querySelector(`input[data-review-reason-input="${CSS.escape(prodId)}"]`);
+                const inputEl = rootEl.querySelector(`input[data-review-reason-input="${CSS.escape(prodId)}"]`);
                 saveReviewReason(prodId, inputEl ? inputEl.value : "");
             }
-        });
+        }
+
+        reviewListEl.addEventListener("click", (e) => handleReviewCardClick(e, reviewListEl));
 
         function setActiveStatusChip(statusKey) {
             activeStatusFilter = statusKey;
             statusFilterBar.querySelectorAll(".filter-chip").forEach((btn) => {
                 const isSelected = btn.dataset.status === statusKey;
-                btn.className = isSelected
-                    ? "filter-chip active shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer bg-slate-900 text-white shadow-sm"
-                    : "filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900";
+                if (btn.dataset.status === "LIVE_BACKFILL") {
+                    btn.className = isSelected
+                        ? "filter-chip active shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer bg-fuchsia-600 text-white shadow-sm"
+                        : "filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200 hover:bg-fuchsia-100";
+                } else {
+                    btn.className = isSelected
+                        ? "filter-chip active shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer bg-slate-900 text-white shadow-sm"
+                        : "filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900";
+                }
             });
         }
         statusFilterBar.addEventListener("click", (e) => {
