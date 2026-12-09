@@ -2,8 +2,8 @@
 /**
  * RLWarehouse 直播审单端（RLLiveProfit）审核字段一次性对齐脚本
  * 统一在 Firebase /products/{id} 中维护：
- *   - reviewStatus: 'approved'（正常可用） | 'pending'（异常待审核）
- *   - excludeFromLive: boolean（异常待审核或回收站 isDeleted: true 时为 true，其余正常商品为 false）
+ *   - reviewStatus: 'approved'（正常可用） | 'pending'（待审核/待转正）
+ *   - excludeFromLive: boolean（仅回收站 isDeleted: true 强制为 true；非删除商品保留自身布尔值、缺失时默认 false，不再将 pending 强制刷回 true）
  *
  * 默认运行在严格只读预览模式（--dry-run），仅在显式传入 --apply 时才备份并写入。
  * 用法：
@@ -36,7 +36,7 @@ async function main() {
         const isPending = row.reviewStatus === "pending" || row.pendingReview === true;
 
         const targetReviewStatus = isPending ? "pending" : "approved";
-        const targetExcludeFromLive = isDeleted || isPending;
+        const targetExcludeFromLive = isDeleted ? true : (row.excludeFromLive === true);
 
         if (isDeleted) deletedList.push({ id, sku: row.sku || "", name: row.name || "" });
         else if (isPending) pendingList.push({ id, sku: row.sku || "", name: row.name || "", reason: row.reviewReason || "" });
@@ -54,8 +54,8 @@ async function main() {
     }
 
     console.log(`云端总记录数: ${Object.keys(products).length}`);
-    console.log(`  ├─ 正常有效商品 (reviewStatus='approved', excludeFromLive=false): ${normalList.length} 件`);
-    console.log(`  ├─ 异常待审核商品 (reviewStatus='pending', excludeFromLive=true): ${pendingList.length} 件`);
+    console.log(`  ├─ 正常有效商品 (reviewStatus='approved'): ${normalList.length} 件`);
+    console.log(`  ├─ 待审核商品 (reviewStatus='pending'，不强制屏蔽直播端): ${pendingList.length} 件`);
     console.log(`  └─ 回收站商品 (excludeFromLive=true): ${deletedList.length} 条`);
     console.log(`本次待补齐/对齐记录总数: ${patchPlan.length} 条（严禁覆盖商品名称、成本、库存、图片）\n`);
 
