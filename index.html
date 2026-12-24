@@ -92,6 +92,16 @@
             border-radius: 1rem;
         }
         #qr-reader__scan_region { min-height: 260px; }
+
+        /* 疑似重复商品巡检 · 宽屏左右分栏工作台 */
+        @media (min-width: 1024px) {
+            .dup-workbench-panel {
+                width: min(96vw, 1520px);
+                max-width: min(96vw, 1520px);
+                height: 90vh;
+                max-height: 90vh;
+            }
+        }
     </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-700">
@@ -1143,189 +1153,217 @@
         </div>
     </div>
 
-    <!-- ==================== 商品合并确认弹窗（正式商品库清理重档 + 待审草稿合并老品通用） ==================== -->
-    <div id="merge-draft-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="merge-draft-title">
+    <!-- ==================== 商品合并确认弹窗（独立模式 z-[58]，桌面工作台模式时内部面板无缝嵌入右栏） ==================== -->
+    <div id="merge-draft-modal" class="fixed inset-0 z-[58] hidden" role="dialog" aria-modal="true" aria-labelledby="merge-draft-title">
         <div id="merge-draft-backdrop" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm"></div>
         <div class="fixed inset-0 z-10 flex items-end sm:items-center justify-center sm:p-4 pointer-events-none">
-            <div class="pointer-events-auto w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                            <i class="fa-solid fa-code-merge text-sm"></i>
+            <div id="merge-draft-modal-slot" class="pointer-events-auto w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+                <!-- 共享合并确认面板（独立弹窗 & 查重工作台右栏共用同一套 DOM，零重复 ID / 零逻辑分叉） -->
+                <div id="merge-panel-shell" class="flex flex-col flex-1 min-h-0 overflow-hidden bg-white">
+                    <div id="merge-panel-header" class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 flex-shrink-0 bg-white">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0">
+                                <i class="fa-solid fa-code-merge text-sm"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 id="merge-draft-title" class="text-base font-bold text-slate-900">🔗 合并商品确认</h3>
+                                    <span id="merge-workbench-group-badge" class="hidden px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold truncate max-w-[220px]"></span>
+                                </div>
+                                <p class="text-[11px] text-slate-400 truncate">主档保留，副档软删进回收站并写入 mergedInto / mergedAt，SKU 别名与历史账目不断链</p>
+                            </div>
                         </div>
-                        <div>
-                            <h3 id="merge-draft-title" class="text-base font-bold text-slate-900">🔗 合并商品确认</h3>
-                            <p class="text-[11px] text-slate-400">主档保留，副档软删进回收站并写入 mergedInto / mergedAt，SKU 别名与历史账目不断链</p>
+                        <button id="close-merge-draft-btn" type="button" title="关闭" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center flex-shrink-0 cursor-pointer">
+                            <i class="fa-solid fa-xmark text-lg"></i>
+                        </button>
+                    </div>
+
+                    <div id="merge-panel-body" class="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+                        <input id="merge-src-id" type="hidden">
+                        <input id="merge-target-id" type="hidden">
+
+                        <!-- 主档（保留） vs 副档（被合并）清晰双栏对比 -->
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-slate-700">主档（保留）与副档（被合并）对比</span>
+                                <button id="merge-swap-roles-btn" type="button" disabled
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-700 text-[11px] font-bold transition cursor-pointer">
+                                    <i class="fa-solid fa-right-left text-[10px]"></i>
+                                    <span>互换主/副档</span>
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <!-- 副档卡片（被合并 -> 软删移入回收站） -->
+                                <div class="rounded-2xl border border-amber-300/90 bg-amber-50/55 p-3 space-y-2">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                            副档（被合并 · 移入回收站）
+                                        </span>
+                                        <span id="merge-src-scope-badge" class="text-[10px] font-semibold text-slate-500"></span>
+                                    </div>
+                                    <div class="flex items-center gap-2.5">
+                                        <button id="merge-src-img-btn" type="button" title="点击高清放大对比"
+                                            class="hidden group relative w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-amber-200 flex-shrink-0 cursor-zoom-in">
+                                            <img id="merge-src-img" src="" alt="" class="hidden w-full h-full object-cover">
+                                            <span class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/25 flex items-center justify-center transition">
+                                                <i class="fa-solid fa-magnifying-glass-plus text-white text-xs opacity-0 group-hover:opacity-100 transition"></i>
+                                            </span>
+                                        </button>
+                                        <div id="merge-src-placeholder" class="w-14 h-14 rounded-xl bg-white border border-amber-200 text-amber-300 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>
+                                        <div class="min-w-0 flex-1">
+                                            <p id="merge-src-name" class="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2"></p>
+                                            <p id="merge-src-meta" class="text-[11px] font-mono text-slate-600 truncate mt-0.5"></p>
+                                        </div>
+                                    </div>
+                                    <div id="merge-src-stats" class="text-[11px] text-slate-600 bg-white/80 rounded-xl px-2.5 py-1.5 border border-amber-200/70 space-y-0.5 tabular-nums"></div>
+                                    <p id="merge-src-note" class="hidden text-[11px] text-fuchsia-900 bg-white/80 rounded-lg px-2.5 py-1.5 border border-fuchsia-100 break-words"></p>
+                                </div>
+
+                                <!-- 主档卡片（保留） -->
+                                <div id="merge-selected-box" class="rounded-2xl border-2 border-emerald-300 bg-emerald-50/50 p-3 space-y-2 hidden">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                                            主档（保留）
+                                        </span>
+                                        <button id="merge-clear-target-btn" type="button" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">重选主档</button>
+                                    </div>
+                                    <div class="flex items-center gap-2.5">
+                                        <button id="merge-target-img-btn" type="button" title="点击高清放大对比"
+                                            class="hidden group relative w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-emerald-200 flex-shrink-0 cursor-zoom-in">
+                                            <img id="merge-target-img" src="" alt="" class="hidden w-full h-full object-cover">
+                                            <span class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/25 flex items-center justify-center transition">
+                                                <i class="fa-solid fa-magnifying-glass-plus text-white text-xs opacity-0 group-hover:opacity-100 transition"></i>
+                                            </span>
+                                        </button>
+                                        <div id="merge-target-placeholder" class="w-14 h-14 rounded-xl bg-white border border-emerald-200 text-emerald-300 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>
+                                        <div class="min-w-0 flex-1">
+                                            <p id="merge-target-name" class="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2"></p>
+                                            <p id="merge-target-meta" class="text-[11px] font-mono text-slate-600 truncate mt-0.5"></p>
+                                        </div>
+                                    </div>
+                                    <div id="merge-target-stats" class="text-[11px] text-slate-600 bg-white/85 rounded-xl px-2.5 py-1.5 border border-emerald-200/80 space-y-0.5 tabular-nums"></div>
+                                </div>
+
+                                <!-- 未选主档占位提示 -->
+                                <div id="merge-target-empty-box" class="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center justify-center text-center text-slate-400">
+                                    <i class="fa-solid fa-bullseye text-lg text-indigo-400 mb-1.5"></i>
+                                    <p class="text-xs font-bold text-slate-600">请在下方选择目标主档（保留）</p>
+                                    <p class="text-[11px] mt-0.5">支持搜索正式商品 SKU、名称或旧别名</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 搜索并选择目标主档商品（已自动配对时默认折叠，点「重选主档」展开） -->
+                        <div id="merge-target-search-section" class="space-y-2 rounded-2xl border border-slate-200/90 bg-slate-50/50 p-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="merge-target-search" class="block text-xs font-bold text-slate-700">搜索目标主档商品（按 SKU / 名称 / 旧别名，系统自动置顶疑似同款）</label>
+                                <button id="merge-collapse-search-btn" type="button"
+                                    class="hidden text-[11px] font-semibold text-slate-500 hover:text-indigo-700 inline-flex items-center gap-1 flex-shrink-0 cursor-pointer">
+                                    <i class="fa-solid fa-chevron-up text-[10px]"></i>
+                                    <span>收起搜索</span>
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                                </span>
+                                <input id="merge-target-search" type="text" autocomplete="off"
+                                    placeholder="输入目标主档 SKU、商品名称或旧 H- 编码检索..."
+                                    class="w-full h-[40px] pl-9 pr-3 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500">
+                            </div>
+
+                            <div id="merge-target-list" class="max-h-48 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white"></div>
+                        </div>
+
+                        <!-- 合并规则配置区（选定主档后展开） -->
+                        <div id="merge-rules-section" class="hidden space-y-3 pt-1">
+                            <!-- 1. SKU 接管预览 -->
+                            <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/45 p-3 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-indigo-900">1. SKU 接管（副档 SKU 与旧别名自动去重归入主档 aliasSkus）</span>
+                                    <span id="merge-alias-count-pill" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">0 个别名</span>
+                                </div>
+                                <div id="merge-alias-preview" class="flex flex-wrap gap-1.5 text-[11px] font-mono"></div>
+                            </div>
+
+                            <!-- 2. 库存合并（默认相加，允许手动修改最终库存数） -->
+                            <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 space-y-2">
+                                <div class="flex items-center justify-between gap-2 flex-wrap">
+                                    <span class="text-xs font-bold text-emerald-950">2. 库存合并（默认 主档 + 副档，支持手动修改最终库存）</span>
+                                    <button id="merge-reset-stock-btn" type="button" class="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer">还原默认相加</button>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2.5">
+                                    <div>
+                                        <label for="merge-final-air-stock" class="block text-[11px] font-semibold text-slate-600 mb-1">✈️ 最终空运库存</label>
+                                        <input id="merge-final-air-stock" type="number" min="0" step="1" value="0"
+                                            class="w-full px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                                    </div>
+                                    <div>
+                                        <label for="merge-final-sea-stock" class="block text-[11px] font-semibold text-slate-600 mb-1">🚢 最终海运库存</label>
+                                        <input id="merge-final-sea-stock" type="number" min="0" step="1" value="0"
+                                            class="w-full px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                                    </div>
+                                    <div class="flex flex-col justify-end">
+                                        <div class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-center">
+                                            <p class="text-[10px] text-slate-400">最终总库存</p>
+                                            <p id="merge-final-total-stock" class="text-sm font-extrabold text-emerald-700 tabular-nums">0</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p id="merge-stock-formula-hint" class="text-[11px] text-slate-500 tabular-nums"></p>
+                            </div>
+
+                            <!-- 3. 成本处理单选 -->
+                            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                                <span class="block text-xs font-bold text-slate-800">3. 成本处理方式</span>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-white has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/60 cursor-pointer transition">
+                                        <input id="merge-cost-keep" type="radio" name="mergeCostMode" value="keep" checked class="mt-0.5 accent-indigo-600 cursor-pointer">
+                                        <div class="text-xs leading-snug min-w-0">
+                                            <span class="font-bold text-slate-900 block">保留主档当前成本（默认）</span>
+                                            <span id="merge-cost-keep-preview" class="text-[11px] text-slate-500 block mt-0.5 tabular-nums"></span>
+                                        </div>
+                                    </label>
+                                    <label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-white has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/60 cursor-pointer transition">
+                                        <input id="merge-cost-weighted" type="radio" name="mergeCostMode" value="weighted" class="mt-0.5 accent-indigo-600 cursor-pointer">
+                                        <div class="text-xs leading-snug min-w-0">
+                                            <span class="font-bold text-slate-900 block">按库存加权平均计算新成本</span>
+                                            <span id="merge-cost-weighted-preview" class="text-[11px] text-indigo-700 block mt-0.5 tabular-nums"></span>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 4. 图片与 photoGroups 合并 -->
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+                                <input id="merge-append-images-cb" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-indigo-600 rounded cursor-pointer flex-shrink-0">
+                                <div class="text-xs leading-relaxed">
+                                    <span class="font-bold text-slate-800">合并副档图片及 photoGroups 至主档（自动去重追加）</span>
+                                    <p id="merge-images-preview-hint" class="text-[11px] text-slate-500 mt-0.5">保留主档原有封面与高清角度图，按图片签名/URL 去重追加（上限 16 张），同步去重合并 photoGroups。</p>
+                                </div>
+                            </label>
+
+                            <!-- 5. 副档软删提醒 -->
+                            <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 flex items-start gap-2">
+                                <i class="fa-solid fa-shield-halved text-amber-600 mt-0.5 flex-shrink-0"></i>
+                                <span>安全保护：副档将执行<strong>软删除</strong>移入回收站，并写入 <code class="font-mono">mergedInto</code> 与 <code class="font-mono">mergedAt</code>（兼容 <code class="font-mono">mergedIntoId</code>），关联在途待入库单自动过户至主档，严禁物理删除导致历史账目断链。</span>
+                            </div>
                         </div>
                     </div>
-                    <button id="close-merge-draft-btn" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer">
-                        <i class="fa-solid fa-xmark text-lg"></i>
-                    </button>
-                </div>
 
-                <div class="flex-1 overflow-y-auto p-5 space-y-4">
-                    <input id="merge-src-id" type="hidden">
-                    <input id="merge-target-id" type="hidden">
-
-                    <!-- 主档（保留） vs 副档（被合并）清晰双栏对比 -->
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-slate-700">主档（保留）与副档（被合并）对比</span>
-                            <button id="merge-swap-roles-btn" type="button" disabled
-                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-700 text-[11px] font-bold transition cursor-pointer">
-                                <i class="fa-solid fa-right-left text-[10px]"></i>
-                                <span>互换主/副档</span>
+                    <div id="merge-panel-footer" class="px-5 py-3.5 border-t border-slate-200/90 bg-slate-50/95 backdrop-blur-sm flex items-center justify-between gap-2.5 flex-shrink-0 pb-safe">
+                        <span id="merge-footer-hint" class="hidden sm:inline text-[11px] text-slate-500 truncate">点击主/副档缩略图可顶层放大核对</span>
+                        <div class="flex items-center justify-end gap-2.5 ml-auto">
+                            <button id="cancel-merge-draft-btn" type="button"
+                                class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer">取消</button>
+                            <button id="confirm-merge-draft-btn" type="button" disabled
+                                class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-code-merge text-xs"></i>
+                                <span>确认合并商品</span>
                             </button>
                         </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <!-- 副档卡片（被合并 -> 软删移入回收站） -->
-                            <div class="rounded-2xl border border-amber-300/90 bg-amber-50/55 p-3 space-y-2">
-                                <div class="flex items-center justify-between gap-1">
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                                        副档（被合并 · 移入回收站）
-                                    </span>
-                                    <span id="merge-src-scope-badge" class="text-[10px] font-semibold text-slate-500"></span>
-                                </div>
-                                <div class="flex items-center gap-2.5">
-                                    <img id="merge-src-img" src="" alt="" class="hidden w-12 h-12 rounded-xl object-cover bg-slate-100 border border-amber-200 flex-shrink-0">
-                                    <div id="merge-src-placeholder" class="w-12 h-12 rounded-xl bg-white border border-amber-200 text-amber-300 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>
-                                    <div class="min-w-0 flex-1">
-                                        <p id="merge-src-name" class="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2"></p>
-                                        <p id="merge-src-meta" class="text-[11px] font-mono text-slate-600 truncate mt-0.5"></p>
-                                    </div>
-                                </div>
-                                <div id="merge-src-stats" class="text-[11px] text-slate-600 bg-white/80 rounded-xl px-2.5 py-1.5 border border-amber-200/70 space-y-0.5 tabular-nums"></div>
-                                <p id="merge-src-note" class="hidden text-[11px] text-fuchsia-900 bg-white/80 rounded-lg px-2.5 py-1.5 border border-fuchsia-100 break-words"></p>
-                            </div>
-
-                            <!-- 主档卡片（保留） -->
-                            <div id="merge-selected-box" class="rounded-2xl border-2 border-emerald-300 bg-emerald-50/50 p-3 space-y-2 hidden">
-                                <div class="flex items-center justify-between gap-1">
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
-                                        主档（保留）
-                                    </span>
-                                    <button id="merge-clear-target-btn" type="button" class="text-[11px] text-slate-400 hover:text-rose-600 font-semibold cursor-pointer">重选主档</button>
-                                </div>
-                                <div class="flex items-center gap-2.5">
-                                    <img id="merge-target-img" src="" alt="" class="hidden w-12 h-12 rounded-xl object-cover bg-slate-100 border border-emerald-200 flex-shrink-0">
-                                    <div id="merge-target-placeholder" class="w-12 h-12 rounded-xl bg-white border border-emerald-200 text-emerald-300 flex items-center justify-center flex-shrink-0"><i class="fa-regular fa-image"></i></div>
-                                    <div class="min-w-0 flex-1">
-                                        <p id="merge-target-name" class="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2"></p>
-                                        <p id="merge-target-meta" class="text-[11px] font-mono text-slate-600 truncate mt-0.5"></p>
-                                    </div>
-                                </div>
-                                <div id="merge-target-stats" class="text-[11px] text-slate-600 bg-white/85 rounded-xl px-2.5 py-1.5 border border-emerald-200/80 space-y-0.5 tabular-nums"></div>
-                            </div>
-
-                            <!-- 未选主档占位提示 -->
-                            <div id="merge-target-empty-box" class="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center justify-center text-center text-slate-400">
-                                <i class="fa-solid fa-bullseye text-lg text-indigo-400 mb-1.5"></i>
-                                <p class="text-xs font-bold text-slate-600">请在下方选择目标主档（保留）</p>
-                                <p class="text-[11px] mt-0.5">支持搜索正式商品 SKU、名称或旧别名</p>
-                            </div>
-                        </div>
                     </div>
-
-                    <!-- 搜索并选择目标主档商品 -->
-                    <div class="space-y-2">
-                        <label for="merge-target-search" class="block text-xs font-bold text-slate-700">搜索目标主档商品（按 SKU / 名称 / 旧别名，系统自动置顶疑似同款）</label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
-                            </span>
-                            <input id="merge-target-search" type="text" autocomplete="off"
-                                placeholder="输入目标主档 SKU、商品名称或旧 H- 编码检索..."
-                                class="w-full h-[40px] pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 focus:bg-white">
-                        </div>
-
-                        <div id="merge-target-list" class="max-h-48 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white"></div>
-                    </div>
-
-                    <!-- 合并规则配置区（选定主档后展开） -->
-                    <div id="merge-rules-section" class="hidden space-y-3 pt-1">
-                        <!-- 1. SKU 接管预览 -->
-                        <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/45 p-3 space-y-1.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs font-bold text-indigo-900">1. SKU 接管（副档 SKU 与旧别名自动去重归入主档 aliasSkus）</span>
-                                <span id="merge-alias-count-pill" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">0 个别名</span>
-                            </div>
-                            <div id="merge-alias-preview" class="flex flex-wrap gap-1.5 text-[11px] font-mono"></div>
-                        </div>
-
-                        <!-- 2. 库存合并（默认相加，允许手动修改最终库存数） -->
-                        <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 space-y-2">
-                            <div class="flex items-center justify-between gap-2 flex-wrap">
-                                <span class="text-xs font-bold text-emerald-950">2. 库存合并（默认 主档 + 副档，支持手动修改最终库存）</span>
-                                <button id="merge-reset-stock-btn" type="button" class="text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer">还原默认相加</button>
-                            </div>
-                            <div class="grid grid-cols-3 gap-2.5">
-                                <div>
-                                    <label for="merge-final-air-stock" class="block text-[11px] font-semibold text-slate-600 mb-1">✈️ 最终空运库存</label>
-                                    <input id="merge-final-air-stock" type="number" min="0" step="1" value="0"
-                                        class="w-full px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
-                                </div>
-                                <div>
-                                    <label for="merge-final-sea-stock" class="block text-[11px] font-semibold text-slate-600 mb-1">🚢 最终海运库存</label>
-                                    <input id="merge-final-sea-stock" type="number" min="0" step="1" value="0"
-                                        class="w-full px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
-                                </div>
-                                <div class="flex flex-col justify-end">
-                                    <div class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-center">
-                                        <p class="text-[10px] text-slate-400">最终总库存</p>
-                                        <p id="merge-final-total-stock" class="text-sm font-extrabold text-emerald-700 tabular-nums">0</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <p id="merge-stock-formula-hint" class="text-[11px] text-slate-500 tabular-nums"></p>
-                        </div>
-
-                        <!-- 3. 成本处理单选 -->
-                        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
-                            <span class="block text-xs font-bold text-slate-800">3. 成本处理方式</span>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-white has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/60 cursor-pointer transition">
-                                    <input id="merge-cost-keep" type="radio" name="mergeCostMode" value="keep" checked class="mt-0.5 accent-indigo-600 cursor-pointer">
-                                    <div class="text-xs leading-snug min-w-0">
-                                        <span class="font-bold text-slate-900 block">保留主档当前成本（默认）</span>
-                                        <span id="merge-cost-keep-preview" class="text-[11px] text-slate-500 block mt-0.5 tabular-nums"></span>
-                                    </div>
-                                </label>
-                                <label class="flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 bg-white has-[:checked]:border-indigo-500 has-[:checked]:bg-indigo-50/60 cursor-pointer transition">
-                                    <input id="merge-cost-weighted" type="radio" name="mergeCostMode" value="weighted" class="mt-0.5 accent-indigo-600 cursor-pointer">
-                                    <div class="text-xs leading-snug min-w-0">
-                                        <span class="font-bold text-slate-900 block">按库存加权平均计算新成本</span>
-                                        <span id="merge-cost-weighted-preview" class="text-[11px] text-indigo-700 block mt-0.5 tabular-nums"></span>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- 4. 图片与 photoGroups 合并 -->
-                        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
-                            <input id="merge-append-images-cb" type="checkbox" checked class="mt-0.5 w-4 h-4 accent-indigo-600 rounded cursor-pointer flex-shrink-0">
-                            <div class="text-xs leading-relaxed">
-                                <span class="font-bold text-slate-800">合并副档图片及 photoGroups 至主档（自动去重追加）</span>
-                                <p id="merge-images-preview-hint" class="text-[11px] text-slate-500 mt-0.5">保留主档原有封面与高清角度图，按图片签名/URL 去重追加（上限 16 张），同步去重合并 photoGroups。</p>
-                            </div>
-                        </label>
-
-                        <!-- 5. 副档软删提醒 -->
-                        <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 flex items-start gap-2">
-                            <i class="fa-solid fa-shield-halved text-amber-600 mt-0.5 flex-shrink-0"></i>
-                            <span>安全保护：副档将执行<strong>软删除</strong>移入回收站，并写入 <code class="font-mono">mergedInto</code> 与 <code class="font-mono">mergedAt</code>（兼容 <code class="font-mono">mergedIntoId</code>），关联在途待入库单自动过户至主档，严禁物理删除导致历史账目断链。</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5 flex-shrink-0 pb-safe">
-                    <button id="cancel-merge-draft-btn" type="button"
-                        class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer">取消</button>
-                    <button id="confirm-merge-draft-btn" type="button" disabled
-                        class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
-                        <i class="fa-solid fa-code-merge text-xs"></i>
-                        <span>确认合并商品</span>
-                    </button>
                 </div>
             </div>
         </div>
@@ -1436,57 +1474,103 @@
         </div>
     </div>
 
-    <!-- ==================== 轻量级疑似重复商品巡检弹窗 ==================== -->
+    <!-- ==================== 疑似重复商品巡检 · 左查重右合并一体化工作台（z-50，低于独立合并弹窗 z-[58] 与 Lightbox z-[65]） ==================== -->
     <div id="dup-scan-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="dup-scan-title">
         <div id="dup-scan-backdrop" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm"></div>
-        <div class="fixed inset-0 z-10 flex items-end sm:items-center justify-center sm:p-4 pointer-events-none">
-            <div class="pointer-events-auto w-full sm:max-w-3xl bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+        <div class="fixed inset-0 z-10 flex items-end sm:items-center justify-center sm:p-3 lg:p-4 pointer-events-none">
+            <div id="dup-scan-panel" class="dup-workbench-panel pointer-events-auto w-full sm:max-w-3xl lg:max-w-none bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 h-[92vh] lg:h-[90vh] max-h-[92vh] lg:max-h-[90vh] flex flex-col overflow-hidden">
+                <!-- 顶栏 -->
+                <div class="px-5 py-3.5 border-b border-slate-200/90 flex items-center justify-between gap-3 flex-shrink-0 bg-white">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
                             <i class="fa-solid fa-magnifying-glass-chart text-sm"></i>
                         </div>
-                        <div>
-                            <h3 id="dup-scan-title" class="text-base font-bold text-slate-900">🔍 疑似重复商品巡检</h3>
-                            <p class="text-[11px] text-slate-400">自动扫描标准化后 SKU 相同（去空格/去 H-/转大写，穿透 aliasSkus）或名称高度相似的商品组，一键进入合并</p>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 id="dup-scan-title" class="text-base font-bold text-slate-900">🔍 疑似重复商品巡检</h3>
+                                <span class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold">
+                                    <i class="fa-solid fa-table-columns text-[9px]"></i>
+                                    左查重 · 右合并工作台
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 truncate">自动扫描标准化后 SKU 相同（去空格/去 H-/转大写，穿透 aliasSkus）或名称高度相似的商品组，连续并排核对与合并</p>
                         </div>
                     </div>
-                    <button id="close-dup-scan-btn" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer">
+                    <button id="close-dup-scan-btn" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center flex-shrink-0 cursor-pointer">
                         <i class="fa-solid fa-xmark text-lg"></i>
                     </button>
                 </div>
 
-                <div class="px-5 py-2.5 bg-amber-50/60 border-b border-amber-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div id="dup-scan-filter-bar" class="flex items-center gap-1.5 flex-wrap">
-                        <button type="button" data-dup-filter="ALL" class="dup-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900 text-white cursor-pointer">
-                            全部 <span class="dup-cnt ml-0.5">0</span>
-                        </button>
-                        <button type="button" data-dup-filter="SKU" class="dup-filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer">
-                            标准化 SKU 相同 <span class="dup-cnt ml-0.5">0</span>
-                        </button>
-                        <button type="button" data-dup-filter="NAME" class="dup-filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-white border border-amber-200 text-amber-800 hover:bg-amber-50 cursor-pointer">
-                            名称高度相似 <span class="dup-cnt ml-0.5">0</span>
-                        </button>
-                    </div>
-                    <div class="flex items-center gap-2.5">
-                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
-                            <input id="dup-scan-include-pending" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-600 rounded cursor-pointer">
-                            <span>含待审新品区</span>
-                        </label>
-                        <button id="refresh-dup-scan-btn" type="button"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">
-                            <i class="fa-solid fa-rotate text-[10px]"></i>
-                            <span>重新扫描</span>
-                        </button>
-                    </div>
-                </div>
+                <!-- 左右分栏主区域（桌面端 >=1024px 并排；窄屏自动单栏 + 顶层抽屉弹窗） -->
+                <div id="dup-scan-workbench-body" class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+                    <!-- 左栏（46%）：疑似重复商品巡检列表（独立滚动） -->
+                    <section id="dup-scan-left-pane" aria-label="疑似重复商品巡检列表"
+                        class="w-full lg:w-[46%] lg:min-w-[46%] lg:max-w-[46%] flex-1 lg:flex-none flex flex-col min-h-0 bg-slate-50/70 lg:border-r border-slate-200">
+                        <div class="px-4 py-2.5 bg-amber-50/70 border-b border-amber-100 flex flex-wrap items-center justify-between gap-2 text-xs flex-shrink-0">
+                            <div id="dup-scan-filter-bar" class="flex items-center gap-1.5 flex-wrap">
+                                <button type="button" data-dup-filter="ALL" class="dup-filter-chip px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900 text-white cursor-pointer">
+                                    全部 <span class="dup-cnt ml-0.5">0</span>
+                                </button>
+                                <button type="button" data-dup-filter="SKU" class="dup-filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer">
+                                    标准化 SKU 相同 <span class="dup-cnt ml-0.5">0</span>
+                                </button>
+                                <button type="button" data-dup-filter="NAME" class="dup-filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-white border border-amber-200 text-amber-800 hover:bg-amber-50 cursor-pointer">
+                                    名称高度相似 <span class="dup-cnt ml-0.5">0</span>
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
+                                    <input id="dup-scan-include-pending" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-600 rounded cursor-pointer">
+                                    <span>含待审新品区</span>
+                                </label>
+                                <button id="refresh-dup-scan-btn" type="button"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold cursor-pointer">
+                                    <i class="fa-solid fa-rotate text-[10px]"></i>
+                                    <span>重新扫描</span>
+                                </button>
+                            </div>
+                        </div>
 
-                <div id="dup-scan-list" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/70"></div>
+                        <div id="dup-scan-list" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-3 bg-slate-50/70"></div>
 
-                <div class="px-5 py-3 border-t border-slate-100 bg-white flex items-center justify-between gap-2 flex-shrink-0 pb-safe">
-                    <span id="dup-scan-footer-summary" class="text-xs text-slate-500"></span>
-                    <button id="done-dup-scan-btn" type="button"
-                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">关闭</button>
+                        <div class="px-4 py-2.5 border-t border-slate-200/90 bg-white flex items-center justify-between gap-2 flex-shrink-0 pb-safe">
+                            <span id="dup-scan-footer-summary" class="text-[11px] sm:text-xs text-slate-500 leading-snug"></span>
+                            <button id="done-dup-scan-btn" type="button"
+                                class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex-shrink-0 cursor-pointer">关闭</button>
+                        </div>
+                    </section>
+
+                    <!-- 右栏（54%）：常驻嵌入式「合并商品确认」操作区（宽屏显示） -->
+                    <section id="dup-scan-right-pane" aria-label="嵌入式合并商品确认区"
+                        class="hidden lg:flex lg:w-[54%] lg:min-w-[54%] lg:max-w-[54%] flex-col min-h-0 bg-white overflow-hidden">
+                        <!-- 空状态引导 -->
+                        <div id="dup-scan-right-empty" class="flex-1 flex flex-col items-center justify-center p-8 text-center bg-gradient-to-b from-slate-50/60 via-white to-indigo-50/30">
+                            <div class="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-500 flex items-center justify-center mb-4 shadow-soft">
+                                <i class="fa-solid fa-code-merge text-2xl"></i>
+                            </div>
+                            <h4 id="dup-scan-right-empty-title" class="text-base font-bold text-slate-800">点击左侧任意分组，立即在右侧并排合并</h4>
+                            <p id="dup-scan-right-empty-desc" class="text-xs text-slate-500 mt-2 max-w-md leading-relaxed">
+                                在左栏点击「一键去合并（推荐主档）」「合并到主档」或「作为副档合并」，无需弹窗遮挡，直接在此核对主/副档库存、成本、别名与图片并一键确认。
+                            </p>
+                            <div class="mt-6 grid grid-cols-3 gap-2.5 max-w-lg w-full text-left">
+                                <div class="rounded-xl border border-slate-200/80 bg-white p-3 shadow-soft">
+                                    <div class="text-indigo-600 text-xs font-bold mb-1"><i class="fa-solid fa-arrows-left-right mr-1"></i>互不遮挡</div>
+                                    <p class="text-[11px] text-slate-500 leading-snug">左查重、右确认独立滚动，底部确认条常驻吸底</p>
+                                </div>
+                                <div class="rounded-xl border border-slate-200/80 bg-white p-3 shadow-soft">
+                                    <div class="text-emerald-600 text-xs font-bold mb-1"><i class="fa-solid fa-bolt mr-1"></i>连续推进</div>
+                                    <p class="text-[11px] text-slate-500 leading-snug">确认后原位刷新不跳顶，自动切换下一组疑似重复</p>
+                                </div>
+                                <div class="rounded-xl border border-slate-200/80 bg-white p-3 shadow-soft">
+                                    <div class="text-amber-600 text-xs font-bold mb-1"><i class="fa-solid fa-magnifying-glass-plus mr-1"></i>高清对比</div>
+                                    <p class="text-[11px] text-slate-500 leading-snug">左右栏任意缩略图均可直接顶层 Lightbox 放大看图</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 嵌入式合并面板挂载容器 -->
+                        <div id="dup-scan-merge-host" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden bg-white"></div>
+                    </section>
                 </div>
             </div>
         </div>
@@ -2982,9 +3066,17 @@ service firebase.storage {
         let reviewBatchPrimaryId = "";
         let isBatchMergingReview = false;
 
-        // 疑似重复商品巡检状态
+        // 疑似重复商品巡检与左右分栏工作台状态
         let dupScanFilter = "ALL";          // "ALL" | "SKU" | "NAME"
         let dupScanLastResult = { skuGroups: [], nameGroups: [], allGroups: [] };
+        let mergePanelMode = "modal";       // "modal" | "workbench"
+        let mergeTargetSearchExpanded = true;
+        let dupWorkbenchActiveGroupId = "";
+        let dupWorkbenchActiveSrcId = "";
+        let dupWorkbenchActiveTargetId = "";
+        let dupWorkbenchActiveModalFromDup = false;
+        let dupWorkbenchSessionMergedCount = 0;
+        const dupWorkbenchSessionMergedSrcIds = new Set();
 
         // 待入库页筛选状态
         let inboundStatusFilter = "ACTIVE"; // "ACTIVE" | "pending" | "partial" | "completed" | "ALL"
@@ -3249,25 +3341,33 @@ service firebase.storage {
         const modalSkuDupWarning = document.getElementById("modal-sku-dup-warning");
         const submitApproveBtn = document.getElementById("submit-approve-btn");
 
-        // 商品合并确认弹窗（正式商品库 + 待审草稿通用）
+        // 商品合并确认弹窗（正式商品库 + 待审草稿通用，宽屏查重工作台时共享内部面板）
         const mergeDraftModal = document.getElementById("merge-draft-modal");
         const mergeDraftBackdrop = document.getElementById("merge-draft-backdrop");
+        const mergeDraftModalSlot = document.getElementById("merge-draft-modal-slot");
+        const mergePanelShell = document.getElementById("merge-panel-shell");
+        const mergePanelBody = document.getElementById("merge-panel-body");
+        const mergeWorkbenchGroupBadge = document.getElementById("merge-workbench-group-badge");
         const closeMergeDraftBtn = document.getElementById("close-merge-draft-btn");
         const cancelMergeDraftBtn = document.getElementById("cancel-merge-draft-btn");
         const mergeSrcIdInput = document.getElementById("merge-src-id");
         const mergeTargetIdInput = document.getElementById("merge-target-id");
         const mergeSwapRolesBtn = document.getElementById("merge-swap-roles-btn");
         const mergeSrcScopeBadge = document.getElementById("merge-src-scope-badge");
+        const mergeSrcImgBtn = document.getElementById("merge-src-img-btn");
         const mergeSrcImg = document.getElementById("merge-src-img");
         const mergeSrcPlaceholder = document.getElementById("merge-src-placeholder");
         const mergeSrcName = document.getElementById("merge-src-name");
         const mergeSrcMeta = document.getElementById("merge-src-meta");
         const mergeSrcStats = document.getElementById("merge-src-stats");
         const mergeSrcNote = document.getElementById("merge-src-note");
+        const mergeTargetSearchSection = document.getElementById("merge-target-search-section");
+        const mergeCollapseSearchBtn = document.getElementById("merge-collapse-search-btn");
         const mergeTargetSearch = document.getElementById("merge-target-search");
         const mergeTargetList = document.getElementById("merge-target-list");
         const mergeSelectedBox = document.getElementById("merge-selected-box");
         const mergeTargetEmptyBox = document.getElementById("merge-target-empty-box");
+        const mergeTargetImgBtn = document.getElementById("merge-target-img-btn");
         const mergeTargetImg = document.getElementById("merge-target-img");
         const mergeTargetPlaceholder = document.getElementById("merge-target-placeholder");
         const mergeTargetName = document.getElementById("merge-target-name");
@@ -3303,11 +3403,18 @@ service firebase.storage {
         const reviewBatchMergeSummary = document.getElementById("review-batch-merge-summary");
         const confirmReviewBatchMergeBtn = document.getElementById("confirm-review-batch-merge-btn");
 
-        // 轻量级疑似重复巡检按钮与弹窗
+        // 疑似重复巡检左右分栏工作台按钮与容器
         const openDupScanBtn = document.getElementById("open-dup-scan-btn");
         const dupScanCountBadge = document.getElementById("dup-scan-count-badge");
         const dupScanModal = document.getElementById("dup-scan-modal");
         const dupScanBackdrop = document.getElementById("dup-scan-backdrop");
+        const dupScanPanel = document.getElementById("dup-scan-panel");
+        const dupScanLeftPane = document.getElementById("dup-scan-left-pane");
+        const dupScanRightPane = document.getElementById("dup-scan-right-pane");
+        const dupScanRightEmpty = document.getElementById("dup-scan-right-empty");
+        const dupScanRightEmptyTitle = document.getElementById("dup-scan-right-empty-title");
+        const dupScanRightEmptyDesc = document.getElementById("dup-scan-right-empty-desc");
+        const dupScanMergeHost = document.getElementById("dup-scan-merge-host");
         const closeDupScanBtn = document.getElementById("close-dup-scan-btn");
         const doneDupScanBtn = document.getElementById("done-dup-scan-btn");
         const refreshDupScanBtn = document.getElementById("refresh-dup-scan-btn");
@@ -4752,21 +4859,39 @@ service firebase.storage {
             return inter / (setA.size + setB.size - inter);
         }
 
+        const TEMP_LIVE_SKU_RE = /^LIVE(?:[-_\s]|\d)/i;
+
+        function isTempLiveSku(sku) {
+            return TEMP_LIVE_SKU_RE.test(String(sku || "").trim());
+        }
+
+        function hasFormalProductSku(item) {
+            const sku = String(item?.sku || "").trim();
+            if (!sku) return false;
+            return !isTempLiveSku(sku);
+        }
+
         function pickRecommendedPrimaryInGroup(items) {
             if (!items || items.length === 0) return null;
             const scored = [...items].sort((a, b) => {
-                // 优先：正式库 > 待审区，非 H- 前缀 > H-，有库存 > 无库存，有成本 > 无成本，图片多 > 图片少，创建时间更早
+                // 优先级：有真实库存或待入库 > 正式编码（非 LIVE-* 临时 SKU）> 正式库（非待审核）> 已录入成本 > 图片张数更多
+                const aPend = getLivePendingForProduct(a.id, a);
+                const bPend = getLivePendingForProduct(b.id, b);
+                const aStockTotal = (a.airStock || 0) + (a.seaStock || 0);
+                const bStockTotal = (b.airStock || 0) + (b.seaStock || 0);
+                const aPendTotal = (aPend.airPending || 0) + (aPend.seaPending || 0);
+                const bPendTotal = (bPend.airPending || 0) + (bPend.seaPending || 0);
+                const aHasStockOrPending = (aStockTotal > 0 || aPendTotal > 0) ? 1 : 0;
+                const bHasStockOrPending = (bStockTotal > 0 || bPendTotal > 0) ? 1 : 0;
+                if (aHasStockOrPending !== bHasStockOrPending) return bHasStockOrPending - aHasStockOrPending;
+
+                const aFormalSku = hasFormalProductSku(a) ? 1 : 0;
+                const bFormalSku = hasFormalProductSku(b) ? 1 : 0;
+                if (aFormalSku !== bFormalSku) return bFormalSku - aFormalSku;
+
                 const aApproved = a.pendingReview ? 0 : 1;
                 const bApproved = b.pendingReview ? 0 : 1;
                 if (aApproved !== bApproved) return bApproved - aApproved;
-
-                const aIsH = H_PREFIX_DEDUP_RE.test(a.sku || "") || H_PREFIX_DEDUP_RE.test(a.name || "") ? 1 : 0;
-                const bIsH = H_PREFIX_DEDUP_RE.test(b.sku || "") || H_PREFIX_DEDUP_RE.test(b.name || "") ? 1 : 0;
-                if (aIsH !== bIsH) return aIsH - bIsH;
-
-                const aStock = (a.airStock || 0) + (a.seaStock || 0);
-                const bStock = (b.airStock || 0) + (b.seaStock || 0);
-                if ((aStock > 0) !== (bStock > 0)) return bStock - aStock;
 
                 const aHasCost = hasValidProductPrice(a) ? 1 : 0;
                 const bHasCost = hasValidProductPrice(b) ? 1 : 0;
@@ -4774,6 +4899,14 @@ service firebase.storage {
 
                 const imgDiff = (b.images?.length || 0) - (a.images?.length || 0);
                 if (imgDiff !== 0) return imgDiff;
+
+                // 次级决胜：非 H- 前缀 > 库存+待入库总量更高 > 创建时间更早
+                const aIsH = H_PREFIX_DEDUP_RE.test(a.sku || "") || H_PREFIX_DEDUP_RE.test(a.name || "") ? 1 : 0;
+                const bIsH = H_PREFIX_DEDUP_RE.test(b.sku || "") || H_PREFIX_DEDUP_RE.test(b.name || "") ? 1 : 0;
+                if (aIsH !== bIsH) return aIsH - bIsH;
+
+                const qtyDiff = (bStockTotal + bPendTotal) - (aStockTotal + aPendTotal);
+                if (qtyDiff !== 0) return qtyDiff;
 
                 return (a.createdAt || 0) - (b.createdAt || 0);
             });
@@ -7093,7 +7226,84 @@ service firebase.storage {
             return parts.length ? parts.join(" · ") : "无有效成本";
         }
 
+        function isDupWorkbenchDesktopMode() {
+            return window.innerWidth >= 1024 && !dupScanModal.classList.contains("hidden");
+        }
+
+        function setMergeTargetSearchExpanded(expanded, { focus = false } = {}) {
+            mergeTargetSearchExpanded = Boolean(expanded);
+            if (mergeTargetSearchSection) {
+                mergeTargetSearchSection.classList.toggle("hidden", !mergeTargetSearchExpanded);
+            }
+            if (mergeCollapseSearchBtn) {
+                const hasTarget = Boolean(mergeTargetIdInput.value.trim());
+                mergeCollapseSearchBtn.classList.toggle("hidden", !mergeTargetSearchExpanded || !hasTarget);
+            }
+            if (mergeTargetSearchExpanded) {
+                renderMergeTargetList(mergeTargetSearch.value);
+                if (focus) setTimeout(() => mergeTargetSearch.focus(), 60);
+            }
+        }
+
+        function mountMergePanelTo(mode) {
+            if (!mergePanelShell) return;
+            if (mode === "workbench" && dupScanMergeHost) {
+                if (mergePanelShell.parentElement !== dupScanMergeHost) {
+                    dupScanMergeHost.appendChild(mergePanelShell);
+                }
+                mergePanelMode = "workbench";
+                if (dupScanRightEmpty) dupScanRightEmpty.classList.add("hidden");
+                dupScanMergeHost.classList.remove("hidden");
+                mergeDraftModal.classList.add("hidden");
+                if (cancelMergeDraftBtn) cancelMergeDraftBtn.textContent = "清空右侧";
+                if (closeMergeDraftBtn) closeMergeDraftBtn.title = "清空右侧操作区";
+            } else if (mergeDraftModalSlot) {
+                if (mergePanelShell.parentElement !== mergeDraftModalSlot) {
+                    mergeDraftModalSlot.appendChild(mergePanelShell);
+                }
+                mergePanelMode = "modal";
+                if (cancelMergeDraftBtn) cancelMergeDraftBtn.textContent = "取消";
+                if (closeMergeDraftBtn) closeMergeDraftBtn.title = "关闭";
+                if (mergeWorkbenchGroupBadge) {
+                    mergeWorkbenchGroupBadge.textContent = "";
+                    mergeWorkbenchGroupBadge.classList.add("hidden");
+                }
+            }
+        }
+
+        function clearDupWorkbenchRightPane({ allDone = false } = {}) {
+            dupWorkbenchActiveGroupId = "";
+            dupWorkbenchActiveSrcId = "";
+            dupWorkbenchActiveTargetId = "";
+            dupWorkbenchActiveModalFromDup = false;
+            mergeSrcIdInput.value = "";
+            mergeTargetIdInput.value = "";
+            if (mergeWorkbenchGroupBadge) {
+                mergeWorkbenchGroupBadge.textContent = "";
+                mergeWorkbenchGroupBadge.classList.add("hidden");
+            }
+            if (dupScanMergeHost) dupScanMergeHost.classList.add("hidden");
+            if (dupScanRightEmpty) {
+                dupScanRightEmpty.classList.remove("hidden");
+                if (dupScanRightEmptyTitle && dupScanRightEmptyDesc) {
+                    if (allDone) {
+                        dupScanRightEmptyTitle.textContent = "🎉 当前筛选范围内的疑似重复组已全部处理完毕";
+                        dupScanRightEmptyDesc.textContent = "可切换左侧筛选标签（全部 / 标准化 SKU 相同 / 名称高度相似）或点击「重新扫描」复查最新数据。";
+                    } else {
+                        dupScanRightEmptyTitle.textContent = "点击左侧任意分组，立即在右侧并排合并";
+                        dupScanRightEmptyDesc.textContent = "在左栏点击「一键去合并（推荐主档）」「合并到主档」或「作为副档合并」，无需弹窗遮挡，直接在此核对主/副档库存、成本、别名与图片并一键确认。";
+                    }
+                }
+            }
+            updateDupScanActiveCardHighlight();
+        }
+
         function closeMergeDraftModal() {
+            if (mergePanelMode === "workbench") {
+                clearDupWorkbenchRightPane();
+                return;
+            }
+            dupWorkbenchActiveModalFromDup = false;
             mergeDraftModal.classList.add("hidden");
             syncBodyScrollLock();
         }
@@ -7104,10 +7314,18 @@ service firebase.storage {
             if (cover) {
                 mergeSrcImg.src = cover;
                 mergeSrcImg.classList.remove("hidden");
+                if (mergeSrcImgBtn) {
+                    mergeSrcImgBtn.dataset.lightboxProdId = srcItem.id;
+                    mergeSrcImgBtn.classList.remove("hidden");
+                }
                 mergeSrcPlaceholder.classList.add("hidden");
             } else {
                 mergeSrcImg.src = "";
                 mergeSrcImg.classList.add("hidden");
+                if (mergeSrcImgBtn) {
+                    delete mergeSrcImgBtn.dataset.lightboxProdId;
+                    mergeSrcImgBtn.classList.add("hidden");
+                }
                 mergeSrcPlaceholder.classList.remove("hidden");
             }
             mergeSrcName.textContent = srcItem.name || "未命名商品";
@@ -7198,11 +7416,19 @@ service firebase.storage {
 
         function clearMergeTarget() {
             mergeTargetIdInput.value = "";
+            if (mergeTargetImgBtn) {
+                delete mergeTargetImgBtn.dataset.lightboxProdId;
+                mergeTargetImgBtn.classList.add("hidden");
+            }
+            mergeTargetImg.src = "";
+            mergeTargetImg.classList.add("hidden");
+            mergeTargetPlaceholder.classList.remove("hidden");
             mergeSelectedBox.classList.add("hidden");
             mergeTargetEmptyBox.classList.remove("hidden");
             mergeRulesSection.classList.add("hidden");
             mergeSwapRolesBtn.disabled = true;
             confirmMergeDraftBtn.disabled = true;
+            if (mergeCollapseSearchBtn) mergeCollapseSearchBtn.classList.add("hidden");
         }
 
         function selectMergeTarget(prod) {
@@ -7212,10 +7438,18 @@ service firebase.storage {
             if (cover) {
                 mergeTargetImg.src = cover;
                 mergeTargetImg.classList.remove("hidden");
+                if (mergeTargetImgBtn) {
+                    mergeTargetImgBtn.dataset.lightboxProdId = prod.id;
+                    mergeTargetImgBtn.classList.remove("hidden");
+                }
                 mergeTargetPlaceholder.classList.add("hidden");
             } else {
                 mergeTargetImg.src = "";
                 mergeTargetImg.classList.add("hidden");
+                if (mergeTargetImgBtn) {
+                    delete mergeTargetImgBtn.dataset.lightboxProdId;
+                    mergeTargetImgBtn.classList.add("hidden");
+                }
                 mergeTargetPlaceholder.classList.remove("hidden");
             }
             mergeTargetName.textContent = prod.name || "未命名商品";
@@ -7233,6 +7467,9 @@ service firebase.storage {
 
             mergeTargetEmptyBox.classList.add("hidden");
             mergeSelectedBox.classList.remove("hidden");
+            if (mergeCollapseSearchBtn) {
+                mergeCollapseSearchBtn.classList.toggle("hidden", !mergeTargetSearchExpanded);
+            }
             refreshMergeRulesPreview(true);
         }
 
@@ -7244,9 +7481,15 @@ service firebase.storage {
             const oldTarget = findActiveOrPendingProductById(targetId);
             if (!oldSrc || !oldTarget) return;
             mergeSrcIdInput.value = oldTarget.id;
+            if (mergePanelMode === "workbench" || dupWorkbenchActiveModalFromDup) {
+                dupWorkbenchActiveSrcId = oldTarget.id;
+                dupWorkbenchActiveTargetId = oldSrc.id;
+            }
             renderMergeSourceCard(oldTarget);
             selectMergeTarget(oldSrc);
-            renderMergeTargetList(mergeTargetSearch.value);
+            if (mergeTargetSearchExpanded) {
+                renderMergeTargetList(mergeTargetSearch.value);
+            }
             showToast("已互换主档（保留）与副档（被合并）");
         }
 
@@ -7335,8 +7578,33 @@ service firebase.storage {
             }).join("") + (scored.length > MAX_SHOW ? `<div class="px-3 py-2 text-center text-[11px] text-slate-400 bg-slate-50">仅展示前 ${MAX_SHOW} 条（共匹配 ${scored.length} 条），可继续输入更精确的 SKU 或名称</div>` : "");
         }
 
-        function openMergeDraftModal(srcItem, preselectedTarget = null) {
+        function openMergeDraftModal(srcItem, preselectedTarget = null, options = {}) {
             if (!srcItem) return;
+            const fromDupScan = Boolean(options && options.fromDupScan);
+            const useWorkbench = fromDupScan && isDupWorkbenchDesktopMode();
+            const hasValidTarget = Boolean(preselectedTarget && preselectedTarget.id !== srcItem.id);
+
+            mountMergePanelTo(useWorkbench ? "workbench" : "modal");
+
+            if (fromDupScan) {
+                dupWorkbenchActiveGroupId = String(options.groupId || "");
+                dupWorkbenchActiveSrcId = srcItem.id;
+                dupWorkbenchActiveTargetId = hasValidTarget ? preselectedTarget.id : "";
+                dupWorkbenchActiveModalFromDup = !useWorkbench;
+                if (useWorkbench && mergeWorkbenchGroupBadge) {
+                    const badgeText = options.groupBadgeText || "";
+                    if (badgeText) {
+                        mergeWorkbenchGroupBadge.textContent = badgeText;
+                        mergeWorkbenchGroupBadge.classList.remove("hidden");
+                    } else {
+                        mergeWorkbenchGroupBadge.textContent = "";
+                        mergeWorkbenchGroupBadge.classList.add("hidden");
+                    }
+                }
+            } else {
+                dupWorkbenchActiveModalFromDup = false;
+            }
+
             mergeSrcIdInput.value = srcItem.id;
             mergeTargetSearch.value = "";
             mergeCostKeepRadio.checked = true;
@@ -7345,16 +7613,25 @@ service firebase.storage {
 
             renderMergeSourceCard(srcItem);
 
-            if (preselectedTarget && preselectedTarget.id !== srcItem.id) {
+            if (hasValidTarget) {
                 selectMergeTarget(preselectedTarget);
             } else {
                 clearMergeTarget();
             }
 
-            renderMergeTargetList("");
-            mergeDraftModal.classList.remove("hidden");
-            syncBodyScrollLock();
-            if (!preselectedTarget) setTimeout(() => mergeTargetSearch.focus(), 80);
+            // 来自左侧分组且已自动配对时，默认折叠冗余的「搜索目标主档」区块，点击「重选主档」再展开
+            const shouldCollapseSearch = fromDupScan && hasValidTarget;
+            setMergeTargetSearchExpanded(!shouldCollapseSearch, { focus: !hasValidTarget });
+
+            if (mergePanelBody) mergePanelBody.scrollTop = 0;
+
+            if (useWorkbench) {
+                updateDupScanActiveCardHighlight();
+            } else {
+                mergeDraftModal.classList.remove("hidden");
+                syncBodyScrollLock();
+                if (!hasValidTarget) setTimeout(() => mergeTargetSearch.focus(), 80);
+            }
         }
 
         async function executeMergeDraftToTarget() {
@@ -7371,6 +7648,20 @@ service firebase.storage {
                 showToast("主档或副档状态已变更，请刷新重试", "error");
                 return;
             }
+
+            const wasWorkbenchMode = mergePanelMode === "workbench" && !dupScanModal.classList.contains("hidden");
+            const wasFromDupModal = !wasWorkbenchMode && dupWorkbenchActiveModalFromDup && !dupScanModal.classList.contains("hidden");
+            const preMergeShownGroups = (wasWorkbenchMode || wasFromDupModal) ? getShownDupScanGroups() : [];
+            const preMergeGroupIdx = preMergeShownGroups.findIndex((g) => g.groupId === dupWorkbenchActiveGroupId);
+            const advanceCtx = (wasWorkbenchMode || wasFromDupModal) ? {
+                savedScrollTop: dupScanList ? dupScanList.scrollTop : 0,
+                mergedGroupId: dupWorkbenchActiveGroupId,
+                mergedSrcId: src.id,
+                mergedTargetId: target.id,
+                currentGroupIdx: preMergeGroupIdx,
+                nextCandidateGroupIds: preMergeGroupIdx >= 0 ? preMergeShownGroups.slice(preMergeGroupIdx + 1).map((g) => g.groupId) : [],
+                prevCandidateGroupIds: preMergeGroupIdx > 0 ? preMergeShownGroups.slice(0, preMergeGroupIdx).reverse().map((g) => g.groupId) : []
+            } : null;
 
             isMergingDraft = true;
             confirmMergeDraftBtn.disabled = true;
@@ -7404,12 +7695,16 @@ service firebase.storage {
                     at: Date.now()
                 };
 
-                await update(dbRef(db, `products/${target.id}`), plan.targetPatch);
-                for (const secOp of plan.secondaryPatches) {
-                    await update(dbRef(db, `products/${secOp.id}`), secOp.patch);
-                }
-                for (const br of plan.batchRedirects) {
-                    await update(dbRef(db, `inbound_batches/${br.batchId}`), br.patch);
+                if (typeof window.__RLW_DRY_RUN_MERGE_HANDLER__ === "function") {
+                    await window.__RLW_DRY_RUN_MERGE_HANDLER__({ target, src, plan });
+                } else {
+                    await update(dbRef(db, `products/${target.id}`), plan.targetPatch);
+                    for (const secOp of plan.secondaryPatches) {
+                        await update(dbRef(db, `products/${secOp.id}`), secOp.patch);
+                    }
+                    for (const br of plan.batchRedirects) {
+                        await update(dbRef(db, `inbound_batches/${br.batchId}`), br.patch);
+                    }
                 }
 
                 const tips = [];
@@ -7418,10 +7713,27 @@ service firebase.storage {
                 if (costMode === "weighted") tips.push("已按库存加权更新成本");
                 if (plan.summary.addedImgCount > 0) tips.push(`追加 ${plan.summary.addedImgCount} 张图片`);
                 if (plan.summary.addedPhotoGroupCount > 0) tips.push(`合并 ${plan.summary.addedPhotoGroupCount} 张 photoGroups`);
-                showToast(`🔗 已合并至主档「${target.name || target.sku}」（${tips.join(" · ")}），副档已软删入回收站`);
-                closeMergeDraftModal();
-                if (!dupScanModal.classList.contains("hidden")) {
-                    setTimeout(() => refreshDupScanModal(), 180);
+
+                if (wasWorkbenchMode || wasFromDupModal) {
+                    dupWorkbenchSessionMergedSrcIds.add(src.id);
+                    dupWorkbenchSessionMergedCount += 1;
+                    if (wasFromDupModal) {
+                        dupWorkbenchActiveModalFromDup = false;
+                        mergeDraftModal.classList.add("hidden");
+                        syncBodyScrollLock();
+                        renderDupScanList({ preserveScroll: true, forcedScrollTop: advanceCtx.savedScrollTop });
+                        updateDupScanBadge();
+                        showToast(`🔗 已合并至主档「${target.name || target.sku}」（${tips.join(" · ")}），副档已软删入回收站`);
+                    } else {
+                        const nextGrp = advanceDupWorkbenchAfterMerge(advanceCtx);
+                        showToast(`🔗 已合并至主档「${target.name || target.sku}」（${tips.join(" · ")}）${nextGrp ? "，已自动切换下一组" : "，当前范围已全部清理"}`);
+                    }
+                } else {
+                    showToast(`🔗 已合并至主档「${target.name || target.sku}」（${tips.join(" · ")}），副档已软删入回收站`);
+                    closeMergeDraftModal();
+                    if (!dupScanModal.classList.contains("hidden")) {
+                        setTimeout(() => refreshDupScanModal({ preserveScroll: true }), 180);
+                    }
                 }
             } catch (err) {
                 console.error("合并商品失败:", err);
@@ -7438,9 +7750,18 @@ service firebase.storage {
         mergeDraftBackdrop.addEventListener("click", closeMergeDraftModal);
         mergeSwapRolesBtn.addEventListener("click", swapMergeRoles);
         mergeClearTargetBtn.addEventListener("click", () => {
+            if (!mergeTargetSearchExpanded) {
+                setMergeTargetSearchExpanded(true, { focus: true });
+                return;
+            }
             clearMergeTarget();
-            renderMergeTargetList(mergeTargetSearch.value);
+            setMergeTargetSearchExpanded(true, { focus: true });
         });
+        if (mergeCollapseSearchBtn) {
+            mergeCollapseSearchBtn.addEventListener("click", () => {
+                setMergeTargetSearchExpanded(false);
+            });
+        }
         mergeTargetSearch.addEventListener("input", (e) => {
             renderMergeTargetList(e.target.value);
         });
@@ -7452,7 +7773,13 @@ service firebase.storage {
             const prod = findActiveOrPendingProductById(pid);
             if (prod) {
                 selectMergeTarget(prod);
-                renderMergeTargetList(mergeTargetSearch.value);
+                if (mergePanelMode === "workbench") {
+                    dupWorkbenchActiveTargetId = prod.id;
+                    setMergeTargetSearchExpanded(false);
+                } else {
+                    renderMergeTargetList(mergeTargetSearch.value);
+                    if (mergeCollapseSearchBtn) mergeCollapseSearchBtn.classList.remove("hidden");
+                }
             }
         });
         mergeFinalAirStock.addEventListener("input", () => {
@@ -7840,10 +8167,25 @@ service firebase.storage {
         }
         if (confirmReviewBatchMergeBtn) confirmReviewBatchMergeBtn.addEventListener("click", executeReviewBatchMerge);
 
-        // ==================== 轻量级疑似重复商品巡检弹窗 ====================
+        // ==================== 疑似重复商品巡检 · 左右分栏一体化工作台 ====================
+        function getDupScanPool() {
+            const includePending = Boolean(dupScanIncludePendingCb?.checked);
+            const basePool = includePending ? [...allProducts, ...reviewProducts] : [...allProducts];
+            if (dupWorkbenchSessionMergedSrcIds.size === 0) return basePool;
+            return basePool.filter((p) => p && !dupWorkbenchSessionMergedSrcIds.has(p.id));
+        }
+
+        function getShownDupScanGroups(res = dupScanLastResult) {
+            if (!res) return [];
+            return dupScanFilter === "SKU"
+                ? (res.skuGroups || [])
+                : (dupScanFilter === "NAME" ? (res.nameGroups || []) : (res.allGroups || []));
+        }
+
         function updateDupScanBadge() {
             if (!dupScanCountBadge) return;
-            const res = scanDuplicateProductGroups([...allProducts, ...reviewProducts]);
+            const pool = [...allProducts, ...reviewProducts].filter((p) => p && !dupWorkbenchSessionMergedSrcIds.has(p.id));
+            const res = scanDuplicateProductGroups(pool);
             dupScanLastResult = res;
             const totalGroups = res.allGroups.length;
             dupScanCountBadge.textContent = String(totalGroups);
@@ -7871,9 +8213,30 @@ service firebase.storage {
             });
         }
 
-        function renderDupScanList() {
-            const includePending = Boolean(dupScanIncludePendingCb?.checked);
-            const pool = includePending ? [...allProducts, ...reviewProducts] : [...allProducts];
+        function updateDupScanActiveCardHighlight() {
+            if (!dupScanList) return;
+            dupScanList.querySelectorAll("[data-dup-group-card]").forEach((card) => {
+                const isActive = Boolean(dupWorkbenchActiveGroupId) && card.dataset.dupGroupCard === dupWorkbenchActiveGroupId;
+                const isSkuGrp = card.dataset.dupGroupType === "sku_exact";
+                card.classList.remove("border", "border-2", "border-indigo-500", "ring-2", "ring-indigo-500/20", "shadow-md", "shadow-soft", "border-rose-200/90", "border-amber-200/90");
+                if (isActive) {
+                    card.classList.add("border-2", "border-indigo-500", "ring-2", "ring-indigo-500/20", "shadow-md");
+                    card.setAttribute("data-dup-active", "true");
+                } else {
+                    card.classList.add("border", isSkuGrp ? "border-rose-200/90" : "border-amber-200/90", "shadow-soft");
+                    card.removeAttribute("data-dup-active");
+                }
+                const activeBadge = card.querySelector(".dup-active-badge");
+                if (activeBadge) activeBadge.classList.toggle("hidden", !isActive);
+            });
+        }
+
+        function renderDupScanList({ preserveScroll = false, forcedScrollTop = null } = {}) {
+            const prevScrollTop = forcedScrollTop !== null
+                ? forcedScrollTop
+                : (preserveScroll && dupScanList ? dupScanList.scrollTop : 0);
+
+            const pool = getDupScanPool();
             const res = scanDuplicateProductGroups(pool);
             dupScanLastResult = res;
 
@@ -7889,11 +8252,9 @@ service firebase.storage {
                 });
             }
 
-            const shownGroups = dupScanFilter === "SKU"
-                ? res.skuGroups
-                : (dupScanFilter === "NAME" ? res.nameGroups : res.allGroups);
-
-            dupScanFooterSummary.textContent = `本次共扫描 ${pool.length} 件商品，发现 ${res.allGroups.length} 组疑似重复（SKU相同 ${res.skuGroups.length} 组 · 名称相似 ${res.nameGroups.length} 组）`;
+            const shownGroups = getShownDupScanGroups(res);
+            const sessionTip = dupWorkbenchSessionMergedCount > 0 ? ` · 本次已合并 ${dupWorkbenchSessionMergedCount} 组` : "";
+            dupScanFooterSummary.textContent = `本次共扫描 ${pool.length} 件商品，发现 ${res.allGroups.length} 组疑似重复（SKU相同 ${res.skuGroups.length} 组 · 名称相似 ${res.nameGroups.length} 组）${sessionTip}`;
 
             if (shownGroups.length === 0) {
                 dupScanList.innerHTML = `
@@ -7905,26 +8266,39 @@ service firebase.storage {
                         <p class="text-xs text-slate-400 mt-1">已检查标准化 SKU（去空格 / 去 H- / 转大写，穿透 aliasSkus）及名称相似度</p>
                     </div>
                 `;
+                if (mergePanelMode === "workbench") {
+                    clearDupWorkbenchRightPane({ allDone: true });
+                }
                 return;
             }
 
             dupScanList.innerHTML = shownGroups.map((grp, idx) => {
                 const isSkuGrp = grp.type === "sku_exact";
+                const isActive = Boolean(dupWorkbenchActiveGroupId) && grp.groupId === dupWorkbenchActiveGroupId;
+                const safeGroupId = escapeHtml(grp.groupId);
                 const primary = grp.items[0];
                 const firstSec = grp.items[1];
                 const badgeCls = isSkuGrp
                     ? "bg-rose-100 text-rose-700 border border-rose-200"
                     : "bg-amber-100 text-amber-800 border border-amber-200";
+                const cardBorderCls = isActive
+                    ? "border-2 border-indigo-500 ring-2 ring-indigo-500/20 shadow-md"
+                    : `border ${isSkuGrp ? "border-rose-200/90" : "border-amber-200/90"} shadow-soft`;
                 return `
-                    <div class="bg-white rounded-2xl border ${isSkuGrp ? "border-rose-200/90" : "border-amber-200/90"} shadow-soft overflow-hidden">
+                    <div data-dup-group-card="${safeGroupId}" data-dup-group-type="${escapeHtml(grp.type)}" ${isActive ? 'data-dup-active="true"' : ""}
+                        class="bg-white rounded-2xl ${cardBorderCls} overflow-hidden transition">
                         <div class="px-3.5 py-2.5 ${isSkuGrp ? "bg-rose-50/70 border-b border-rose-100" : "bg-amber-50/70 border-b border-amber-100"} flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-2 min-w-0">
+                            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                                 <span class="text-xs font-extrabold text-slate-700">#${idx + 1}</span>
                                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${escapeHtml(grp.label)}</span>
                                 <span class="text-[11px] text-slate-500 font-semibold">${grp.items.length} 条记录</span>
+                                <span class="dup-active-badge ${isActive ? "" : "hidden"} inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold shadow-sm">
+                                    <i class="fa-solid fa-pen-to-square text-[9px]"></i>
+                                    <span>正在合并中</span>
+                                </span>
                             </div>
                             ${primary && firstSec ? `
-                                <button type="button" data-dup-quick-merge-src="${escapeHtml(firstSec.id)}" data-dup-quick-merge-target="${escapeHtml(primary.id)}"
+                                <button type="button" data-dup-quick-merge-src="${escapeHtml(firstSec.id)}" data-dup-quick-merge-target="${escapeHtml(primary.id)}" data-dup-group-id="${safeGroupId}" data-dup-group-idx="${idx + 1}"
                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-sm transition cursor-pointer">
                                     <i class="fa-solid fa-code-merge text-[10px]"></i>
                                     <span>一键去合并（推荐主档）</span>
@@ -7932,11 +8306,14 @@ service firebase.storage {
                             ` : ""}
                         </div>
                         <div class="divide-y divide-slate-100">
-                            ${grp.items.map((item, itemIdx) => {
+                            ${grp.items.map((item) => {
                                 const safeId = escapeHtml(item.id);
                                 const cover = item.images?.[0]?.url || "";
                                 const isRecPrimary = item.id === grp.recommendedPrimaryId;
                                 const partner = isRecPrimary ? firstSec : primary;
+                                const pend = getLivePendingForProduct(item.id, item);
+                                const pendTotal = (pend.airPending || 0) + (pend.seaPending || 0);
+                                const isTempSku = isTempLiveSku(item.sku);
                                 return `
                                     <div class="p-3 flex items-center gap-3 hover:bg-slate-50/80 transition">
                                         ${cover ? `
@@ -7953,21 +8330,22 @@ service firebase.storage {
                                             <div class="flex items-center gap-1.5 flex-wrap">
                                                 <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name || "未命名商品")}</p>
                                                 ${isRecPrimary ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">推荐主档</span>` : ""}
+                                                ${isTempSku ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">临时码</span>` : ""}
                                                 ${item.pendingReview ? `<span class="px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-700 text-[10px] font-bold">待审区</span>` : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">正式库</span>`}
                                             </div>
                                             <p class="text-[11px] font-mono text-slate-500 truncate mt-0.5">
                                                 ${escapeHtml(item.sku || "无SKU")}${item.aliasSkus?.length ? ` (别名:${escapeHtml(item.aliasSkus.slice(0, 3).join(","))}${item.aliasSkus.length > 3 ? "…" : ""})` : ""}
-                                                · 空${item.airStock}/海${item.seaStock} · 图${item.images?.length || 0}张${showCosts ? ` · ${escapeHtml(formatProductCostBrief(item))}` : ""}
+                                                · 空${item.airStock}/海${item.seaStock}${pendTotal > 0 ? ` · 待入${pendTotal}` : ""} · 图${item.images?.length || 0}张${showCosts ? ` · ${escapeHtml(formatProductCostBrief(item))}` : ""}
                                             </p>
                                         </div>
                                         <div class="flex items-center gap-1.5 flex-shrink-0">
                                             ${!isRecPrimary && primary ? `
-                                                <button type="button" data-dup-quick-merge-src="${safeId}" data-dup-quick-merge-target="${escapeHtml(primary.id)}"
+                                                <button type="button" data-dup-quick-merge-src="${safeId}" data-dup-quick-merge-target="${escapeHtml(primary.id)}" data-dup-group-id="${safeGroupId}" data-dup-group-idx="${idx + 1}"
                                                     class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-[11px] font-bold transition cursor-pointer">
                                                     合并到主档
                                                 </button>
                                             ` : (partner ? `
-                                                <button type="button" data-dup-quick-merge-src="${safeId}" data-dup-quick-merge-target="${escapeHtml(partner.id)}"
+                                                <button type="button" data-dup-quick-merge-src="${safeId}" data-dup-quick-merge-target="${escapeHtml(partner.id)}" data-dup-group-id="${safeGroupId}" data-dup-group-idx="${idx + 1}"
                                                     class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-600 text-slate-600 hover:text-white text-[11px] font-semibold transition cursor-pointer">
                                                     作为副档合并
                                                 </button>
@@ -7980,26 +8358,131 @@ service firebase.storage {
                     </div>
                 `;
             }).join("");
+
+            if (dupScanList && (preserveScroll || forcedScrollTop !== null)) {
+                const applyScroll = () => {
+                    const maxScroll = Math.max(0, dupScanList.scrollHeight - dupScanList.clientHeight);
+                    dupScanList.scrollTop = Math.max(0, Math.min(prevScrollTop, maxScroll));
+                };
+                applyScroll();
+                requestAnimationFrame(applyScroll);
+            } else if (dupScanList && !preserveScroll) {
+                dupScanList.scrollTop = 0;
+            }
+
+            if (mergePanelMode === "workbench" && dupWorkbenchActiveGroupId && !shownGroups.some((g) => g.groupId === dupWorkbenchActiveGroupId)) {
+                clearDupWorkbenchRightPane();
+            }
         }
 
-        function refreshDupScanModal() {
-            renderDupScanList();
+        function advanceDupWorkbenchAfterMerge(advanceCtx) {
+            const savedScrollTop = advanceCtx ? advanceCtx.savedScrollTop : (dupScanList ? dupScanList.scrollTop : 0);
+            renderDupScanList({ preserveScroll: true, forcedScrollTop: savedScrollTop });
+            updateDupScanBadge();
+
+            const shownGroups = getShownDupScanGroups();
+            if (shownGroups.length === 0) {
+                clearDupWorkbenchRightPane({ allDone: true });
+                return null;
+            }
+
+            let nextGroup = null;
+            if (advanceCtx) {
+                // 优先：若原分组原本有 3+ 条记录，合并掉 1 条后仍剩 2+ 条，继续留在该组清理剩余重复
+                nextGroup = shownGroups.find((g) => g.groupId === advanceCtx.mergedGroupId)
+                    || shownGroups.find((g) => g.items.some((x) => x.id === advanceCtx.mergedTargetId));
+                // 其次：紧邻其后的下一组
+                if (!nextGroup && Array.isArray(advanceCtx.nextCandidateGroupIds)) {
+                    for (const gid of advanceCtx.nextCandidateGroupIds) {
+                        const hit = shownGroups.find((g) => g.groupId === gid);
+                        if (hit) {
+                            nextGroup = hit;
+                            break;
+                        }
+                    }
+                }
+                // 兜底：当前索引位或紧邻上一组
+                if (!nextGroup && advanceCtx.currentGroupIdx >= 0) {
+                    nextGroup = shownGroups[Math.min(advanceCtx.currentGroupIdx, shownGroups.length - 1)] || null;
+                }
+                if (!nextGroup && Array.isArray(advanceCtx.prevCandidateGroupIds)) {
+                    for (const gid of advanceCtx.prevCandidateGroupIds) {
+                        const hit = shownGroups.find((g) => g.groupId === gid);
+                        if (hit) {
+                            nextGroup = hit;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!nextGroup) nextGroup = shownGroups[0];
+
+            const nextPrimary = nextGroup?.items?.[0];
+            const nextSec = nextGroup?.items?.[1];
+            if (nextGroup && nextPrimary && nextSec) {
+                const nextIdx = shownGroups.indexOf(nextGroup) + 1;
+                openMergeDraftModal(nextSec, nextPrimary, {
+                    fromDupScan: true,
+                    groupId: nextGroup.groupId,
+                    groupBadgeText: `当前处理 #${nextIdx} · ${nextGroup.type === "sku_exact" ? "SKU同款" : "名称相似"}`
+                });
+                // 严格锁定左栏原滚动位，防止任何焦点/重绘引发回顶
+                if (dupScanList) {
+                    const clampAndLock = () => {
+                        const maxScroll = Math.max(0, dupScanList.scrollHeight - dupScanList.clientHeight);
+                        dupScanList.scrollTop = Math.max(0, Math.min(savedScrollTop, maxScroll));
+                    };
+                    clampAndLock();
+                    requestAnimationFrame(clampAndLock);
+                }
+                return nextGroup;
+            }
+
+            clearDupWorkbenchRightPane();
+            return null;
+        }
+
+        function refreshDupScanModal({ preserveScroll = false } = {}) {
+            renderDupScanList({ preserveScroll });
             updateDupScanBadge();
         }
 
         function openDupScanModal() {
             closeExportDropdown();
             closeStatusPopover();
+            dupWorkbenchSessionMergedCount = 0;
+            dupWorkbenchSessionMergedSrcIds.clear();
+            clearDupWorkbenchRightPane();
             setDupScanFilterUI(dupScanFilter || "ALL");
-            refreshDupScanModal();
             dupScanModal.classList.remove("hidden");
+            refreshDupScanModal({ preserveScroll: false });
             syncBodyScrollLock();
         }
 
         function closeDupScanModal() {
             dupScanModal.classList.add("hidden");
+            clearDupWorkbenchRightPane();
+            mountMergePanelTo("modal");
+            dupWorkbenchSessionMergedSrcIds.clear();
             syncBodyScrollLock();
         }
+
+        window.addEventListener("resize", () => {
+            if (dupScanModal.classList.contains("hidden")) return;
+            const hasPair = Boolean(mergeSrcIdInput.value.trim());
+            if (!hasPair) return;
+            if (window.innerWidth >= 1024 && mergePanelMode === "modal" && dupWorkbenchActiveModalFromDup && !mergeDraftModal.classList.contains("hidden")) {
+                dupWorkbenchActiveModalFromDup = false;
+                mountMergePanelTo("workbench");
+                updateDupScanActiveCardHighlight();
+                syncBodyScrollLock();
+            } else if (window.innerWidth < 1024 && mergePanelMode === "workbench") {
+                dupWorkbenchActiveModalFromDup = true;
+                mountMergePanelTo("modal");
+                mergeDraftModal.classList.remove("hidden");
+                syncBodyScrollLock();
+            }
+        });
 
         if (openDupScanBtn) openDupScanBtn.addEventListener("click", openDupScanModal);
         if (closeDupScanBtn) closeDupScanBtn.addEventListener("click", closeDupScanModal);
@@ -8007,19 +8490,19 @@ service firebase.storage {
         if (dupScanBackdrop) dupScanBackdrop.addEventListener("click", closeDupScanModal);
         if (refreshDupScanBtn) {
             refreshDupScanBtn.addEventListener("click", () => {
-                refreshDupScanModal();
+                refreshDupScanModal({ preserveScroll: true });
                 showToast("已完成最新一轮疑似重复扫描");
             });
         }
         if (dupScanIncludePendingCb) {
-            dupScanIncludePendingCb.addEventListener("change", renderDupScanList);
+            dupScanIncludePendingCb.addEventListener("change", () => renderDupScanList({ preserveScroll: false }));
         }
         if (dupScanFilterBar) {
             dupScanFilterBar.addEventListener("click", (e) => {
                 const chip = e.target.closest(".dup-filter-chip");
                 if (!chip) return;
                 setDupScanFilterUI(chip.dataset.dupFilter);
-                renderDupScanList();
+                renderDupScanList({ preserveScroll: false });
             });
         }
         if (dupScanList) {
@@ -8029,14 +8512,21 @@ service firebase.storage {
                 if (!btn) return;
                 const srcId = btn.dataset.dupQuickMergeSrc;
                 const targetId = btn.dataset.dupQuickMergeTarget;
+                const groupId = btn.dataset.dupGroupId || btn.closest("[data-dup-group-card]")?.dataset.dupGroupCard || "";
+                const groupIdx = btn.dataset.dupGroupIdx || "";
+                const groupType = btn.closest("[data-dup-group-card]")?.dataset.dupGroupType || "";
                 const src = findActiveOrPendingProductById(srcId);
                 const target = findActiveOrPendingProductById(targetId);
                 if (!src || !target) {
                     showToast("商品状态已变更，请重新扫描", "warning");
-                    refreshDupScanModal();
+                    refreshDupScanModal({ preserveScroll: true });
                     return;
                 }
-                openMergeDraftModal(src, target);
+                openMergeDraftModal(src, target, {
+                    fromDupScan: true,
+                    groupId,
+                    groupBadgeText: groupIdx ? `当前处理 #${groupIdx}${groupType ? ` · ${groupType === "sku_exact" ? "SKU同款" : "名称相似"}` : ""}` : ""
+                });
             });
         }
 
@@ -11781,6 +12271,9 @@ service firebase.storage {
             mergePhotoGroupsDedup,
             computeMergedCosts,
             buildProductMergePlan,
+            isTempLiveSku,
+            hasFormalProductSku,
+            pickRecommendedPrimaryInGroup,
             scanDuplicateProductGroups,
             openMergeDraftModal,
             openReviewBatchMergeModal,
@@ -15882,6 +16375,12 @@ service firebase.storage {
                 allProducts = activeList;
                 reviewProducts = reviewList;
                 deletedProducts = trashList;
+                if (dupWorkbenchSessionMergedSrcIds.size > 0) {
+                    const deletedIdSet = new Set(trashList.map((x) => x.id));
+                    for (const sid of Array.from(dupWorkbenchSessionMergedSrcIds)) {
+                        if (deletedIdSet.has(sid)) dupWorkbenchSessionMergedSrcIds.delete(sid);
+                    }
+                }
                 invalidateSimilarityCaches();
 
                 // 锁定阅读滚动位置：非首次加载或刚执行原地合并时，绝不因云端快照重绘导致列表跳回顶部
@@ -15897,7 +16396,9 @@ service firebase.storage {
                 renderProductList(scrollAnchor && currentMainTab === "products" ? { preserveScroll: true, scrollAnchor, excludedIds } : {});
                 updateReviewStatsAndRender(false, scrollAnchor && currentMainTab === "review" ? { preserveScroll: true, scrollAnchor, excludedIds } : {});
                 updateDupScanBadge();
-                if (!dupScanModal.classList.contains("hidden")) renderDupScanList();
+                if (!dupScanModal.classList.contains("hidden") && !isMergingDraft) {
+                    renderDupScanList({ preserveScroll: true });
+                }
                 updateLiveAlignStatsUI();
                 renderRecycleBin();
                 if (currentMainTab === "inbound") renderInboundList();
